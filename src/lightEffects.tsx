@@ -5,7 +5,7 @@ import { shaderMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 import { MathUtils } from 'three';
 
-const LIGHT_PARTICLE_COLORS = ['#42B8FF', '#A766FF', '#FF68C8'] as const;
+const LIGHT_PARTICLE_COLORS = ['#52C7FF', '#8FB5FF', '#D7C7FF'] as const;
 
 const GlowParticleMaterial = shaderMaterial(
   { uTime: 0, uProgress: 0, uOrbit: 1 },
@@ -170,8 +170,8 @@ export const LightParticles = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   );
 };
 
-const FAIRY_LIGHT_COLORS = ['#FFD99B', '#FFF1D2', '#F3C56A', '#FFE3AD', '#B7DEFF'] as const;
-const FAIRY_COLOR_PATTERN = [0, 1, 2, 0, 3, 1, 0, 2, 4, 1] as const;
+const FAIRY_LIGHT_COLORS = ['#A9DCFF', '#F0F8FF', '#FFE6B4', '#72C8FF', '#D9CCFF'] as const;
+const FAIRY_COLOR_PATTERN = [0, 1, 3, 0, 1, 2, 0, 1, 4, 3] as const;
 
 export const FairyLights = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   const materialRef = useRef<GlowParticleShader>(null);
@@ -248,15 +248,15 @@ export const FairyLights = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   );
 };
 
-const GOLD_MAGIC_COLORS = ['#FFD68A', '#F6C565', '#FFE9B8', '#FFF6DF', '#C7E3FF'] as const;
-const GOLD_MAGIC_PATTERN = [0, 1, 2, 0, 3, 1, 0, 2, 3, 0, 4, 1] as const;
+const GOLD_MAGIC_COLORS = ['#58C9FF', '#9EDFFF', '#E8F7FF', '#A9B5FF', '#FFE2A8'] as const;
+const GOLD_MAGIC_PATTERN = [0, 1, 2, 0, 3, 1, 0, 2, 4, 3, 0, 1] as const;
 
 export const GoldenMagicParticles = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   const materialRef = useRef<GlowParticleShader>(null);
   const pointsRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
   const width = useThree(current => current.size.width);
-  const count = width < 700 ? 290 : 560;
+  const count = width < 700 ? 320 : 620;
   const palette = useMemo(() => GOLD_MAGIC_COLORS.map(color => new THREE.Color(color)), []);
 
   const { positions, scatterPositions, colors, motions } = useMemo(() => {

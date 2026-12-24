@@ -1,15 +1,15 @@
 :root {
   font-family: "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  color: #fff7e8;
-  background: #03050f;
+  color: #f2f8ff;
+  background: #020613;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --champagne: #f2ce88;
-  --champagne-soft: #f7e3b5;
-  --ink: #050713;
-  --line: rgb(242 206 136 / 28%);
+  --champagne: #a9dcff;
+  --champagne-soft: #e4f4ff;
+  --ink: #030917;
+  --line: rgb(151 211 255 / 28%);
   color-scheme: dark;
 }
 
@@ -28,7 +28,7 @@ body,
 
 body {
   min-width: 320px;
-  background: radial-gradient(circle at 50% 35%, #16103c 0%, #07091d 48%, #02040d 100%);
+  background: radial-gradient(circle at 50% 34%, #1a4f82 0%, #0a2246 44%, #020712 100%);
   overscroll-behavior: none;
 }
 
@@ -38,7 +38,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 2px solid rgb(247 222 166 / 88%);
+  outline: 2px solid rgb(176 224 255 / 88%);
   outline-offset: 3px;
 }
 
@@ -53,7 +53,7 @@ canvas {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: #03050f;
+  background: #020713;
   isolation: isolate;
 }
 
@@ -69,14 +69,16 @@ canvas {
   z-index: 2;
   pointer-events: none;
   background:
-    radial-gradient(circle at 50% 42%, rgb(124 96 255 / 9%), transparent 36%),
-    linear-gradient(180deg, rgb(3 5 16 / 8%) 0%, transparent 24%, transparent 73%, rgb(2 3 12 / 42%) 100%);
+    radial-gradient(ellipse at 50% 20%, rgb(112 188 255 / 10%), transparent 40%),
+    radial-gradient(circle at 50% 46%, rgb(137 148 255 / 8%), transparent 34%),
+    radial-gradient(ellipse at 70% 62%, rgb(65 192 255 / 7%), transparent 28%),
+    linear-gradient(180deg, rgb(2 7 18 / 7%) 0%, transparent 25%, transparent 72%, rgb(1 6 19 / 52%) 100%);
   mix-blend-mode: screen;
 }
 
 .glass-panel {
   border: 1px solid var(--line);
-  background: linear-gradient(135deg, rgb(22 25 57 / 58%), rgb(8 10 28 / 44%));
+  background: linear-gradient(135deg, rgb(15 38 72 / 60%), rgb(5 14 35 / 50%));
   box-shadow:
     0 22px 64px rgb(0 0 0 / 34%),
     inset 0 1px 0 rgb(255 255 255 / 8%);
@@ -102,18 +104,18 @@ canvas {
   font-weight: 500;
   letter-spacing: 0.42em;
   text-transform: uppercase;
-  text-shadow: 0 0 18px rgb(242 206 136 / 28%);
+  text-shadow: 0 0 18px rgb(143 209 255 / 34%);
 }
 
 .hero-title h1 {
   margin: 0;
-  color: #fff8ea;
+  color: #f4faff;
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: clamp(36px, 5.4vw, 78px);
   font-weight: 400;
   line-height: 0.9;
   letter-spacing: 0.055em;
-  text-shadow: 0 0 38px rgb(255 217 155 / 22%), 0 14px 42px rgb(0 0 0 / 56%);
+  text-shadow: 0 0 38px rgb(139 207 255 / 26%), 0 14px 42px rgb(0 0 0 / 56%);
 }
 
 .hero-title h1 span {
@@ -124,7 +126,7 @@ canvas {
   margin-left: clamp(15px, 2.8vw, 40px);
   padding-bottom: 0.04em;
   color: transparent;
-  background: linear-gradient(102deg, #fff9eb 0%, #f3d492 43%, #e4b768 72%, #fff5dc 100%);
+  background: linear-gradient(102deg, #f2f9ff 0%, #a9dcff 43%, #7fb9f3 72%, #e4f3ff 100%);
   background-clip: text;
   -webkit-background-clip: text;
 }
@@ -132,7 +134,7 @@ canvas {
 .hero-caption {
   max-width: 310px;
   margin: 20px 0 0;
-  color: rgb(230 224 246 / 60%);
+  color: rgb(213 234 252 / 62%);
   font-size: 11px;
   line-height: 1.85;
   letter-spacing: 0.12em;
@@ -151,7 +153,7 @@ canvas {
 }
 
 .panel-eyebrow {
-  color: rgb(242 206 136 / 72%);
+  color: rgb(164 221 255 / 78%);
   font-size: 9px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -166,7 +168,7 @@ canvas {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #fff7e8;
+  color: #f2f9ff;
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: 21px;
   letter-spacing: 0.02em;
@@ -192,18 +194,18 @@ canvas {
   min-width: 37px;
   margin-left: 16px;
   place-items: center;
-  border: 1px solid rgb(242 206 136 / 38%);
+  border: 1px solid rgb(158 215 255 / 42%);
   border-radius: 50%;
   color: var(--champagne);
   font-family: "Segoe UI", sans-serif;
   font-size: 10px;
   letter-spacing: 0.04em;
-  box-shadow: 0 0 22px rgb(242 206 136 / 14%);
+  box-shadow: 0 0 24px rgb(108 191 255 / 20%);
   transition: transform 0.35s ease, background 0.35s ease;
 }
 
 .memory-button:hover .memory-count {
-  background: rgb(242 206 136 / 10%);
+  background: rgb(120 199 255 / 12%);
   transform: scale(1.08);
 }
 
@@ -236,7 +238,7 @@ canvas {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgb(255 247 232 / 82%);
+  color: rgb(224 241 255 / 86%);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -247,40 +249,40 @@ canvas {
 }
 
 .control-button:hover:not(:disabled) {
-  background: rgb(255 238 205 / 8%);
+  background: rgb(150 216 255 / 10%);
   color: #fff;
   transform: translateY(-1px);
 }
 
 .control-button.primary {
-  background: linear-gradient(135deg, #fff0ce, #e9bf73);
-  color: #1c1520;
-  box-shadow: 0 8px 28px rgb(234 193 119 / 26%);
+  background: linear-gradient(135deg, #eaf7ff, #98d1ff);
+  color: #06182c;
+  box-shadow: 0 8px 30px rgb(102 187 255 / 30%), 0 0 18px rgb(135 215 255 / 18%);
 }
 
 .control-button.primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #fff8e6, #f1cc86);
-  color: #140f18;
+  background: linear-gradient(135deg, #f6fbff, #b4e0ff);
+  color: #041426;
 }
 
 .control-button.accent {
-  color: rgb(255 181 226 / 90%);
+  color: rgb(199 224 255 / 92%);
 }
 
 .control-button.accent[aria-pressed="true"] {
-  background: linear-gradient(135deg, #ffb4e6, #cf8aff);
-  color: #180c21;
-  box-shadow: 0 0 24px rgb(255 132 213 / 28%);
+  background: linear-gradient(135deg, #d6efff, #a8b8ff);
+  color: #07172d;
+  box-shadow: 0 0 26px rgb(111 192 255 / 30%);
 }
 
 .control-button.magic {
-  color: rgb(247 219 160 / 92%);
+  color: rgb(188 225 255 / 94%);
 }
 
 .control-button.magic[aria-pressed="true"] {
-  background: linear-gradient(135deg, #ffe3a8, #bd92ff);
-  color: #191020;
-  box-shadow: 0 0 26px rgb(226 173 255 / 32%), 0 0 16px rgb(244 209 138 / 24%);
+  background: linear-gradient(135deg, #d8f2ff, #a7beff);
+  color: #06172d;
+  box-shadow: 0 0 28px rgb(118 198 255 / 34%), 0 0 18px rgb(164 157 255 / 26%);
 }
 
 .control-button:disabled {
@@ -296,7 +298,7 @@ canvas {
 .control-divider {
   width: 1px;
   height: 19px;
-  background: rgb(242 206 136 / 20%);
+  background: rgb(157 213 255 / 22%);
 }
 
 /* ---------- Scene accents ---------- */
@@ -305,13 +307,13 @@ canvas {
   bottom: clamp(30px, 4.4vw, 49px);
   left: 50%;
   z-index: 11;
-  color: rgb(247 227 181 / 64%);
+  color: rgb(196 229 255 / 68%);
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: 11px;
   letter-spacing: 0.29em;
   text-transform: uppercase;
   white-space: nowrap;
-  text-shadow: 0 0 24px rgb(242 206 136 / 38%);
+  text-shadow: 0 0 24px rgb(100 190 255 / 46%);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 9px);
@@ -335,15 +337,15 @@ canvas {
   left: 50%;
   z-index: 13;
   padding: 6px 15px;
-  border: 1px solid rgb(255 152 217 / 48%);
+  border: 1px solid rgb(151 216 255 / 52%);
   border-radius: 999px;
-  background: rgb(15 8 31 / 62%);
-  color: #ffbfe8;
+  background: rgb(5 17 38 / 66%);
+  color: #d7f0ff;
   font-size: 9px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  text-shadow: 0 0 14px #ff68c8, 0 0 24px #a766ff;
-  box-shadow: inset 0 0 18px rgb(66 184 255 / 14%), 0 0 24px rgb(167 102 255 / 20%);
+  text-shadow: 0 0 14px #7ed2ff, 0 0 24px #8f9dff;
+  box-shadow: inset 0 0 18px rgb(84 190 255 / 16%), 0 0 24px rgb(115 153 255 / 22%);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, -8px);
@@ -358,10 +360,10 @@ canvas {
 }
 
 .deer-status.magic {
-  border-color: rgb(219 180 255 / 56%);
-  color: #ffe1a9;
-  text-shadow: 0 0 14px #f1c777, 0 0 26px #a866ff;
-  box-shadow: inset 0 0 18px rgb(182 125 255 / 16%), 0 0 26px rgb(234 185 112 / 24%);
+  border-color: rgb(186 184 255 / 58%);
+  color: #e8f5ff;
+  text-shadow: 0 0 14px #8edaff, 0 0 26px #9d91ff;
+  box-shadow: inset 0 0 18px rgb(144 210 255 / 18%), 0 0 26px rgb(134 145 255 / 26%);
 }
 
 .camera-panel {
@@ -386,7 +388,7 @@ canvas {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgb(255 247 232 / 76%);
+  color: rgb(216 237 255 / 78%);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -396,7 +398,7 @@ canvas {
 }
 
 .camera-toggle:hover {
-  background: rgb(255 238 205 / 8%);
+  background: rgb(147 214 255 / 10%);
   color: #fff;
 }
 
@@ -404,18 +406,18 @@ canvas {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgb(255 247 232 / 26%);
+  background: rgb(190 228 255 / 26%);
   transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .camera-toggle.active {
-  background: rgb(244 209 138 / 8%);
-  color: #ffe5b1;
+  background: rgb(113 194 255 / 10%);
+  color: #dff3ff;
 }
 
 .camera-toggle.active .camera-dot {
-  background: #f6d38a;
-  box-shadow: 0 0 10px #f3cb80, 0 0 18px rgb(244 209 138 / 65%);
+  background: #a9dcff;
+  box-shadow: 0 0 10px #86ceff, 0 0 18px rgb(119 199 255 / 68%);
 }
 
 .camera-toggle.error {
@@ -430,10 +432,10 @@ canvas {
 .camera-hint {
   max-width: 270px;
   padding: 7px 11px;
-  border: 1px solid rgb(242 206 136 / 15%);
+  border: 1px solid rgb(151 212 255 / 18%);
   border-radius: 12px;
-  background: rgb(6 8 22 / 52%);
-  color: rgb(236 227 247 / 56%);
+  background: rgb(5 15 34 / 56%);
+  color: rgb(218 237 252 / 58%);
   font-size: 9px;
   line-height: 1.55;
   letter-spacing: 0.05em;
@@ -443,7 +445,7 @@ canvas {
 }
 
 .camera-hint.ready {
-  color: rgb(247 227 181 / 72%);
+  color: rgb(199 230 255 / 75%);
 }
 
 .hand-reticle {
@@ -452,15 +454,15 @@ canvas {
   width: 26px;
   height: 26px;
   translate: -50% -50%;
-  border: 1px solid rgb(247 227 181 / 88%);
+  border: 1px solid rgb(207 235 255 / 90%);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgb(247 227 181 / 8%), 0 0 28px rgb(242 206 136 / 58%);
+  box-shadow: 0 0 0 4px rgb(188 228 255 / 9%), 0 0 28px rgb(109 197 255 / 62%);
   pointer-events: none;
   transition: background 0.18s ease, transform 0.18s ease;
 }
 
 .hand-reticle.pinched {
-  background: rgb(247 227 181 / 88%);
+  background: rgb(198 232 255 / 90%);
   transform: scale(0.72);
 }
 
@@ -472,12 +474,12 @@ canvas {
   margin: auto;
   padding: 0;
   overflow: auto;
-  border: 1px solid rgb(242 206 136 / 30%);
+  border: 1px solid rgb(155 215 255 / 32%);
   border-radius: 28px;
   background:
-    radial-gradient(circle at 23% 30%, rgb(85 59 163 / 27%), transparent 43%),
-    linear-gradient(135deg, rgb(19 20 48 / 96%), rgb(7 9 25 / 98%));
-  color: #f9efdd;
+    radial-gradient(circle at 23% 30%, rgb(42 103 178 / 27%), transparent 43%),
+    linear-gradient(135deg, rgb(13 29 56 / 96%), rgb(4 11 27 / 98%));
+  color: #eef8ff;
   box-shadow: 0 32px 100px rgb(0 0 0 / 62%), inset 0 1px 0 rgb(255 255 255 / 8%);
   -webkit-backdrop-filter: blur(28px) saturate(122%);
   backdrop-filter: blur(28px) saturate(122%);
@@ -488,7 +490,7 @@ canvas {
 }
 
 .photo-viewer::backdrop {
-  background: radial-gradient(circle at 50% 40%, rgb(15 11 44 / 56%), rgb(2 3 12 / 90%));
+  background: radial-gradient(circle at 50% 40%, rgb(12 42 80 / 60%), rgb(1 5 15 / 92%));
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   animation: backdropIn 0.4s ease;
@@ -527,8 +529,8 @@ canvas {
   background: linear-gradient(145deg, #fff9ed, #eadcc4);
   box-shadow:
     0 28px 72px rgb(0 0 0 / 44%),
-    0 0 0 1px rgb(244 208 136 / 82%),
-    0 0 46px rgb(244 208 136 / 16%);
+    0 0 0 1px rgb(164 216 255 / 84%),
+    0 0 48px rgb(110 197 255 / 22%);
   transform: rotate(-1.3deg);
   animation: memoryFrameIn 0.85s cubic-bezier(0.16, 0.84, 0.3, 1) both;
 }
@@ -540,13 +542,13 @@ canvas {
   object-fit: cover;
   border-radius: 2px;
   background: #0b0a14;
-  box-shadow: 0 0 0 4px rgb(197 151 74 / 42%);
+  box-shadow: 0 0 0 4px rgb(128 186 229 / 46%);
 }
 
 .memory-frame-glint {
   position: absolute;
   inset: 16px 16px 24px;
-  background: linear-gradient(115deg, rgb(255 255 255 / 24%), transparent 29%, transparent 70%, rgb(255 218 150 / 12%));
+  background: linear-gradient(115deg, rgb(255 255 255 / 26%), transparent 29%, transparent 70%, rgb(173 222 255 / 14%));
   mix-blend-mode: soft-light;
   pointer-events: none;
 }
@@ -566,10 +568,10 @@ canvas {
   height: 42px;
   padding: 0;
   place-items: center;
-  border: 1px solid rgb(242 206 136 / 30%);
+  border: 1px solid rgb(162 218 255 / 34%);
   border-radius: 50%;
-  background: rgb(8 10 26 / 56%);
-  color: #f8e8c8;
+  background: rgb(5 17 39 / 58%);
+  color: #e4f3ff;
   font-size: 1.55rem;
   line-height: 1;
   cursor: pointer;
@@ -577,8 +579,8 @@ canvas {
 }
 
 .photo-close:hover {
-  border-color: rgb(242 206 136 / 70%);
-  background: rgb(242 206 136 / 10%);
+  border-color: rgb(174 226 255 / 76%);
+  background: rgb(120 199 255 / 12%);
   transform: rotate(4deg) scale(1.04);
 }
 
@@ -598,12 +600,12 @@ canvas {
 
 .memory-kicker span {
   margin-left: 8px;
-  color: rgb(247 227 181 / 42%);
+  color: rgb(188 224 255 / 48%);
 }
 
 .memory-story h2 {
   margin: 0;
-  color: #fff7e8;
+  color: #f2f9ff;
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: clamp(34px, 4.1vw, 58px);
   font-weight: 400;
@@ -613,7 +615,7 @@ canvas {
 
 .memory-subtitle {
   margin: 15px 0 0;
-  color: rgb(242 208 140 / 84%);
+  color: rgb(175 223 255 / 86%);
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: 17px;
   font-style: italic;
@@ -624,7 +626,7 @@ canvas {
   width: 100%;
   height: 1px;
   margin: 26px 0;
-  background: linear-gradient(90deg, rgb(242 208 140 / 55%), transparent);
+  background: linear-gradient(90deg, rgb(155 212 255 / 62%), transparent);
 }
 
 .memory-divider span {
@@ -634,14 +636,14 @@ canvas {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #f5d796;
-  box-shadow: 0 0 16px #f5d796;
+  background: #cdeaff;
+  box-shadow: 0 0 16px #7acaff;
 }
 
 .memory-note {
   max-width: 420px;
   margin: 0;
-  color: rgb(238 231 247 / 70%);
+  color: rgb(222 238 252 / 72%);
   font-size: 13px;
   line-height: 1.95;
   letter-spacing: 0.015em;
@@ -660,10 +662,10 @@ canvas {
   align-items: center;
   gap: 9px;
   padding: 10px 14px;
-  border: 1px solid rgb(242 206 136 / 24%);
+  border: 1px solid rgb(155 213 255 / 28%);
   border-radius: 999px;
   background: rgb(255 255 255 / 3.5%);
-  color: rgb(255 247 232 / 80%);
+  color: rgb(225 242 255 / 82%);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -673,8 +675,8 @@ canvas {
 }
 
 .memory-step:hover {
-  border-color: rgb(242 206 136 / 62%);
-  background: rgb(242 206 136 / 8%);
+  border-color: rgb(166 222 255 / 66%);
+  background: rgb(118 198 255 / 10%);
   color: #fff;
   transform: translateY(-1px);
 }
@@ -695,7 +697,7 @@ canvas {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: rgb(247 227 181 / 24%);
+  background: rgb(182 222 255 / 26%);
   transition: width 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
 }
 
@@ -703,12 +705,12 @@ canvas {
   width: 19px;
   border-radius: 999px;
   background: var(--champagne);
-  box-shadow: 0 0 12px rgb(242 208 140 / 70%);
+  box-shadow: 0 0 12px rgb(104 194 255 / 74%);
 }
 
 .memory-gesture-hint {
   margin: 22px 0 0;
-  color: rgb(215 209 228 / 38%);
+  color: rgb(192 222 244 / 40%);
   font-size: 9px;
   line-height: 1.7;
   letter-spacing: 0.13em;
@@ -719,7 +721,7 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 20;
-  background: radial-gradient(circle at 50% 37%, rgb(52 31 96 / 32%) 0%, rgb(14 10 42 / 72%) 40%, rgb(2 4 16 / 91%) 100%);
+  background: radial-gradient(circle at 50% 37%, rgb(26 82 155 / 34%) 0%, rgb(7 21 52 / 76%) 40%, rgb(1 5 17 / 92%) 100%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 1s ease;
@@ -773,9 +775,9 @@ canvas {
   width: 170px;
   height: 170px;
   margin: -85px;
-  border: 1px solid rgb(247 216 152 / 58%);
+  border: 1px solid rgb(177 226 255 / 62%);
   border-radius: 50%;
-  box-shadow: 0 0 38px rgb(247 205 125 / 48%), inset 0 0 42px rgb(247 216 152 / 22%);
+  box-shadow: 0 0 42px rgb(105 194 255 / 52%), inset 0 0 44px rgb(148 186 255 / 24%);
   opacity: 0;
   animation: wishAura 2.9s cubic-bezier(0.16, 0.84, 0.3, 1) forwards;
 }
@@ -783,7 +785,7 @@ canvas {
 @keyframes wishAura {
   0% { opacity: 0; transform: scale(0.15); }
   18% { opacity: 1; }
-  100% { opacity: 0; transform: scale(5.4); border-color: rgb(200 170 255 / 0%); }
+  100% { opacity: 0; transform: scale(5.4); border-color: rgb(150 181 255 / 0%); }
 }
 
 .wish-spark {
@@ -794,8 +796,8 @@ canvas {
   height: var(--size);
   margin: calc(var(--size) / -2);
   border-radius: 50%;
-  background: radial-gradient(circle, #fff8e5 0%, #f6d18a 42%, rgb(226 166 255 / 0%) 100%);
-  box-shadow: 0 0 12px rgb(255 210 130 / 88%);
+  background: radial-gradient(circle, #f7fcff 0%, #9edcff 42%, rgb(156 143 255 / 0%) 100%);
+  box-shadow: 0 0 12px rgb(117 204 255 / 90%);
   opacity: 0;
   animation: wishSpark 2.25s cubic-bezier(0.15, 0.72, 0.25, 1) var(--delay) forwards;
 }
@@ -836,27 +838,27 @@ canvas {
 .wish-kicker {
   margin: 0 0 25px;
   padding-left: 0.5em;
-  color: rgb(247 215 154 / 74%);
+  color: rgb(185 225 255 / 78%);
   font-size: 10px;
   letter-spacing: 0.5em;
 }
 
 .wish-copy h2 {
   margin: 0;
-  color: #fff7e8;
+  color: #f2f9ff;
   font-family: "STSong", "Songti SC", "Noto Serif SC", SimSun, serif;
   font-size: clamp(42px, 6vw, 82px);
   font-weight: 400;
   line-height: 1.26;
   letter-spacing: 0.16em;
-  text-shadow: 0 0 38px rgb(255 205 132 / 26%), 0 14px 50px rgb(0 0 0 / 56%);
+  text-shadow: 0 0 38px rgb(124 204 255 / 32%), 0 14px 50px rgb(0 0 0 / 56%);
 }
 
 .wish-divider {
   width: min(340px, 60vw);
   height: 1px;
   margin: 32px auto 28px;
-  background: linear-gradient(90deg, transparent, rgb(242 208 140 / 72%), transparent);
+  background: linear-gradient(90deg, transparent, rgb(166 219 255 / 72%), transparent);
 }
 
 .wish-divider span {
@@ -865,13 +867,13 @@ canvas {
   height: 7px;
   margin: -3px auto 0;
   border-radius: 50%;
-  background: #f7dca1;
-  box-shadow: 0 0 20px #f4ce81;
+  background: #d5efff;
+  box-shadow: 0 0 20px #7acaff;
 }
 
 .wish-message {
   margin: 0;
-  color: rgb(247 238 255 / 82%);
+  color: rgb(228 243 255 / 84%);
   font-family: "STSong", "Songti SC", "Noto Serif SC", SimSun, serif;
   font-size: clamp(15px, 1.55vw, 20px);
   line-height: 2.05;
@@ -880,7 +882,7 @@ canvas {
 
 .wish-signature {
   margin: 28px 0 0;
-  color: rgb(242 208 140 / 58%);
+  color: rgb(179 222 255 / 64%);
   font-family: "Bodoni MT", Didot, "Times New Roman", serif;
   font-size: 14px;
   font-style: italic;

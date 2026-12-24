@@ -158,9 +158,9 @@ declare module '@react-three/fiber' {
   }
 }
 
-const VEIL_COLORS = ['#F4D18A', '#B783FF', '#FF8BD9', '#FFF0D0', '#E6B451'] as const;
+const VEIL_COLORS = ['#BDE9FF', '#8FA9FF', '#D5CCFF', '#F2FAFF', '#7ED8FF'] as const;
 const VEIL_PATTERN = [0, 1, 2, 0, 3, 1, 4, 2, 0] as const;
-const TRAIL_COLORS = ['#F6D38A', '#FFF0D0', '#B980FF', '#FF8FDC'] as const;
+const TRAIL_COLORS = ['#BDE9FF', '#F2FAFF', '#94B7FF', '#D8CCFF'] as const;
 
 const buildVeilGeometry = (count: number) => {
   const positions = new Float32Array(count * 3);
@@ -253,10 +253,10 @@ const makeAuraTexture = () => {
   const context = canvas.getContext('2d');
   if (!context) return new THREE.CanvasTexture(canvas);
   const gradient = context.createRadialGradient(128, 128, 2, 128, 128, 128);
-  gradient.addColorStop(0, 'rgba(255, 241, 210, 0.7)');
-  gradient.addColorStop(0.24, 'rgba(247, 203, 129, 0.52)');
-  gradient.addColorStop(0.52, 'rgba(170, 104, 255, 0.24)');
-  gradient.addColorStop(1, 'rgba(120, 72, 220, 0)');
+  gradient.addColorStop(0, 'rgba(240, 250, 255, 0.72)');
+  gradient.addColorStop(0.24, 'rgba(163, 222, 255, 0.52)');
+  gradient.addColorStop(0.52, 'rgba(137, 141, 255, 0.25)');
+  gradient.addColorStop(1, 'rgba(86, 113, 220, 0)');
   context.fillStyle = gradient;
   context.fillRect(0, 0, 256, 256);
   const texture = new THREE.CanvasTexture(canvas);
@@ -357,39 +357,39 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
 
   const materials = useMemo(() => {
     const pearl = new THREE.MeshPhysicalMaterial({
-      color: '#F5EADC',
+      color: '#E7F1FB',
       roughness: 0.28,
       metalness: 0.1,
       clearcoat: 0.82,
       clearcoatRoughness: 0.18,
       sheen: 0.85,
-      sheenColor: new THREE.Color('#E8C9FF'),
+      sheenColor: new THREE.Color('#CDEBFF'),
       sheenRoughness: 0.36,
       iridescence: 0.5,
       iridescenceIOR: 1.3,
-      emissive: new THREE.Color('#7B67C7'),
+      emissive: new THREE.Color('#5C8FD8'),
       emissiveIntensity: 0.18,
       transparent: true,
       opacity: 0,
       envMapIntensity: 1.15,
     });
     const pearlAccent = pearl.clone() as THREE.MeshPhysicalMaterial;
-    pearlAccent.color = new THREE.Color('#F8EDDB');
+    pearlAccent.color = new THREE.Color('#F2F8FF');
     const gold = new THREE.MeshStandardMaterial({
-      color: '#E7C383',
-      roughness: 0.26,
-      metalness: 0.72,
-      emissive: new THREE.Color('#D2A253'),
-      emissiveIntensity: 0.75,
+      color: '#D8EBFA',
+      roughness: 0.24,
+      metalness: 0.58,
+      emissive: new THREE.Color('#72C1FF'),
+      emissiveIntensity: 0.72,
       transparent: true,
       opacity: 0,
     });
     const hoof = new THREE.MeshStandardMaterial({
-      color: '#D0A058',
+      color: '#A9CBE4',
       roughness: 0.34,
-      metalness: 0.58,
-      emissive: new THREE.Color('#A76B27'),
-      emissiveIntensity: 0.5,
+      metalness: 0.46,
+      emissive: new THREE.Color('#5E9BCB'),
+      emissiveIntensity: 0.4,
       transparent: true,
       opacity: 0,
     });
@@ -397,13 +397,13 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
       color: '#16101F',
       roughness: 0.12,
       metalness: 0.18,
-      emissive: new THREE.Color('#9A62FF'),
+      emissive: new THREE.Color('#6EC8FF'),
       emissiveIntensity: 0.62,
       transparent: true,
       opacity: 0,
     });
     const innerEar = new THREE.MeshBasicMaterial({
-      color: '#FFD1EA',
+      color: '#CDEBFF',
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -411,7 +411,7 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
       toneMapped: false,
     });
     const haloGold = new THREE.MeshBasicMaterial({
-      color: '#F3CB80',
+      color: '#BDE7FF',
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -419,7 +419,7 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
       toneMapped: false,
     });
     const haloViolet = new THREE.MeshBasicMaterial({
-      color: '#AD76FF',
+      color: '#A7A0FF',
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -521,7 +521,7 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
     }
 
     const antlerPulse = antlerPulseRef.current?.scale.x ?? 1;
-    const antlerShimmer = 0.66 + antlerPulse * 0.5 + Math.sin(time * 2.8) * 0.07;
+    const antlerShimmer = 0.68 + antlerPulse * 0.5 + Math.sin(time * 2.8) * 0.06;
     materials.pearl.opacity = reveal * 0.9;
     materials.pearlAccent.opacity = reveal * 0.92;
     materials.gold.opacity = reveal;
@@ -684,8 +684,8 @@ export const MagicReindeer = ({ active }: { active: boolean }) => {
           <spriteMaterial map={auraTexture} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
         </sprite>
 
-        <pointLight ref={purpleLightRef} position={[0.5, 2.7, 0.8]} color="#D6A2FF" intensity={0} distance={14} decay={2} />
-        <pointLight ref={goldLightRef} position={[1.5, 5.1, 0.3]} color="#FFD28A" intensity={0} distance={14} decay={2} />
+        <pointLight ref={purpleLightRef} position={[0.5, 2.7, 0.8]} color="#9FD8FF" intensity={0} distance={14} decay={2} />
+        <pointLight ref={goldLightRef} position={[1.5, 5.1, 0.3]} color="#C8E8FF" intensity={0} distance={14} decay={2} />
       </group>
 
       <points geometry={veilGeometry} frustumCulled={false} renderOrder={2}>

@@ -41,19 +41,19 @@ const bodyPhotoPaths = [
 // --- 视觉配置 ---
 const CONFIG = {
   colors: {
-    emerald: '#0B4A3A',
-    gold: '#F2CE88',
-    champagne: '#F7E3B5',
-    silver: '#EEF3FF',
-    red: '#9E2637',
-    green: '#1C614D',
-    white: '#FFF9EF',
-    warmLight: '#FFE1AE',
-    iceBlue: '#B7DEFF',
-    lights: ['#FFE1B0', '#FFF3DD', '#F2C36C', '#FFE9C2', '#B7DEFF'],
-    borders: ['#FFFAF0', '#F0E68C', '#E6E6FA', '#FFB6C1', '#98FB98', '#87CEFA', '#FFDAB9'],
-    giftColors: ['#9C2A3B', '#E0B45B', '#F3E2C4', '#5A7FAE', '#8B6AB8', '#D68B9B'],
-    candyColors: ['#B83248', '#FFF4E2']
+    emerald: '#0A413F',
+    gold: '#F1D18E',
+    champagne: '#FFE8BD',
+    silver: '#E9F5FF',
+    red: '#7D2638',
+    green: '#15504B',
+    white: '#F5FBFF',
+    warmLight: '#FFE3B4',
+    iceBlue: '#A9DCFF',
+    lights: ['#A9DCFF', '#F0F8FF', '#FFE6B4', '#72C8FF', '#D9CCFF'],
+    borders: ['#EDF7FF', '#D8ECFF', '#E6E3FF', '#C7E4FA', '#F4FAFF', '#BFDDF7', '#E5F2FF'],
+    giftColors: ['#2F5F92', '#8EC9F2', '#E6F2FA', '#7B7DC7', '#B8DDF5', '#D8C1A3'],
+    candyColors: ['#A6D8F5', '#F4FAFF']
   },
   counts: {
     foliage: 15000,
@@ -223,9 +223,9 @@ const PhotoOrnaments = ({ state, aiming, pickerRef, onPhoto }: {
 
   const cardGeometry = useMemo(() => new THREE.PlaneGeometry(1, 1.2), []);
   const materials = useMemo(() => {
-    const champagne = new THREE.Color('#D3A55E');
-    const cream = new THREE.Color('#EFDCBD');
-    const creamShade = new THREE.Color('#BDA27A');
+    const champagne = new THREE.Color('#9FD3FA');
+    const cream = new THREE.Color('#EEF5FB');
+    const creamShade = new THREE.Color('#A8BDD1');
     return textures.map(texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
       return new THREE.ShaderMaterial({
@@ -573,9 +573,9 @@ const makeStarGlowTexture = () => {
   if (!context) return new THREE.CanvasTexture(canvas);
   const gradient = context.createRadialGradient(64, 64, 1, 64, 64, 64);
   gradient.addColorStop(0, 'rgba(255, 250, 234, 1)');
-  gradient.addColorStop(0.18, 'rgba(255, 226, 164, 0.88)');
-  gradient.addColorStop(0.48, 'rgba(248, 190, 105, 0.28)');
-  gradient.addColorStop(1, 'rgba(255, 190, 100, 0)');
+  gradient.addColorStop(0.18, 'rgba(255, 229, 181, 0.8)');
+  gradient.addColorStop(0.46, 'rgba(178, 225, 255, 0.24)');
+  gradient.addColorStop(1, 'rgba(112, 190, 255, 0)');
   context.fillStyle = gradient;
   context.fillRect(0, 0, 128, 128);
   const texture = new THREE.CanvasTexture(canvas);
@@ -595,6 +595,7 @@ const TopStar = ({ state, wishPhase, onWish }: {
   const starLightRef = useRef<THREE.PointLight>(null);
   const [hovered, setHovered] = useState(false);
   const compact = useThree(current => current.size.width < 700);
+  const camera = useThree(current => current.camera);
   const baseY = CONFIG.tree.height / 2 + 1.8;
 
   const glowTexture = useMemo(makeStarGlowTexture, []);
@@ -624,11 +625,11 @@ const TopStar = ({ state, wishPhase, onWish }: {
   }), [starShape]);
 
   const goldMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#F5D28E',
-    emissive: '#E8B35C',
-    emissiveIntensity: 1.25,
-    roughness: 0.2,
-    metalness: 0.82,
+    color: '#E7C27A',
+    emissive: '#D39B4E',
+    emissiveIntensity: 0.68,
+    roughness: 0.28,
+    metalness: 0.7,
   }), []);
 
   useEffect(() => () => {
@@ -647,12 +648,9 @@ const TopStar = ({ state, wishPhase, onWish }: {
 
     const celebration = wishPhase === 'bloom' || wishPhase === 'message';
     const relighting = wishPhase === 'relighting';
-    group.rotation.y = MathUtils.damp(
-      group.rotation.y,
-      Math.sin(time * (celebration ? 0.95 : 0.48)) * (celebration ? 0.5 : 0.24),
-      2.6,
-      delta
-    );
+    group.quaternion.copy(camera.quaternion);
+    group.rotateY(Math.sin(time * (celebration ? 0.9 : 0.44)) * (celebration ? 0.16 : 0.1));
+    group.rotateZ(Math.sin(time * 0.31) * 0.035);
 
     const baseScale = formed ? (hovered ? 1.08 : 1) : 0;
     const wishScale = celebration ? 1.25 : relighting ? 1.12 : 1;
@@ -660,31 +658,31 @@ const TopStar = ({ state, wishPhase, onWish }: {
     group.scale.setScalar(scale);
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 2.15);
-    goldMaterial.emissiveIntensity = 1.12 + pulse * 0.38 + (celebration ? 1.55 : 0) + (relighting ? 1.8 : 0);
+    goldMaterial.emissiveIntensity = 0.58 + pulse * 0.2 + (celebration ? 0.95 : 0) + (relighting ? 1.15 : 0);
 
     if (haloRef.current) {
       const material = haloRef.current.material as THREE.SpriteMaterial;
-      const targetOpacity = formed ? 0.3 + pulse * 0.085 + (celebration ? 0.22 : 0) + (relighting ? 0.16 : 0) : 0;
+      const targetOpacity = formed ? 0.3 + pulse * 0.075 + (celebration ? 0.22 : 0) + (relighting ? 0.16 : 0) : 0;
       material.opacity = MathUtils.damp(material.opacity, targetOpacity, 3.2, delta);
-      const haloScale = 5.35 + pulse * 0.55 + (celebration ? 3.4 : 0) + (relighting ? 1.9 : 0);
+      const haloScale = 6.4 + pulse * 0.7 + (celebration ? 3.6 : 0) + (relighting ? 2.0 : 0);
       haloRef.current.scale.set(haloScale, haloScale, 1);
     }
     if (rayARef.current) {
       const material = rayARef.current.material as THREE.SpriteMaterial;
-      material.opacity = MathUtils.damp(material.opacity, formed ? 0.13 + pulse * 0.055 + (celebration ? 0.18 : 0) : 0, 3, delta);
+      material.opacity = MathUtils.damp(material.opacity, formed ? 0.09 + pulse * 0.04 + (celebration ? 0.16 : 0) : 0, 3, delta);
       material.rotation = time * 0.12;
-      const rayLength = 9.4 + pulse * 0.85 + (celebration ? 4.0 : 0);
+      const rayLength = 10.6 + pulse * 0.9 + (celebration ? 4.2 : 0);
       rayARef.current.scale.set(rayLength, 2.15 + pulse * 0.3, 1);
     }
     if (rayBRef.current) {
       const material = rayBRef.current.material as THREE.SpriteMaterial;
-      material.opacity = MathUtils.damp(material.opacity, formed ? 0.11 + pulse * 0.045 + (celebration ? 0.15 : 0) : 0, 3, delta);
+      material.opacity = MathUtils.damp(material.opacity, formed ? 0.08 + pulse * 0.035 + (celebration ? 0.14 : 0) : 0, 3, delta);
       material.rotation = -0.72 - time * 0.09;
-      const rayLength = 8.8 + pulse * 0.8 + (celebration ? 3.6 : 0);
+      const rayLength = 9.8 + pulse * 0.85 + (celebration ? 3.8 : 0);
       rayBRef.current.scale.set(1.95 + pulse * 0.28, rayLength, 1);
     }
     if (starLightRef.current) {
-      starLightRef.current.intensity = formed ? 15 + pulse * 9 + (celebration ? 36 : 0) + (relighting ? 30 : 0) : 0;
+      starLightRef.current.intensity = formed ? 17 + pulse * 9 + (celebration ? 34 : 0) + (relighting ? 28 : 0) : 0;
     }
   });
 
@@ -708,16 +706,16 @@ const TopStar = ({ state, wishPhase, onWish }: {
       }}
     >
       <mesh geometry={starGeometry} material={goldMaterial} castShadow={!compact} />
-      <sprite ref={haloRef} scale={[6.8, 6.8, 1]}>
-        <spriteMaterial map={glowTexture} color="#FFD79A" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <sprite ref={haloRef} scale={[8.2, 8.2, 1]}>
+        <spriteMaterial map={glowTexture} color="#CBE8FF" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
-      <sprite ref={rayARef} scale={[11.5, 2.15, 1]} rotation={[0, 0, 0.25]}>
-        <spriteMaterial map={glowTexture} color="#FFE3AE" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <sprite ref={rayARef} scale={[12.8, 2.2, 1]} rotation={[0, 0, 0.25]}>
+        <spriteMaterial map={glowTexture} color="#D6EEFF" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
-      <sprite ref={rayBRef} scale={[1.95, 10.6, 1]} rotation={[0, 0, -0.72]}>
-        <spriteMaterial map={glowTexture} color="#FFD08A" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <sprite ref={rayBRef} scale={[1.95, 11.8, 1]} rotation={[0, 0, -0.72]}>
+        <spriteMaterial map={glowTexture} color="#BFDFFF" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
-      <pointLight ref={starLightRef} color="#FFD28A" intensity={0} distance={24} decay={2} />
+      <pointLight ref={starLightRef} color="#FFE2AA" intensity={0} distance={24} decay={2} />
       <mesh>
         <sphereGeometry args={[2.55, 12, 12]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -780,22 +778,22 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, magicReind
         maxPolarAngle={Math.PI / 1.68}
       />
 
-      <color attach="background" args={['#03050F']} />
-      <fog attach="fog" args={['#07081D', 58, 155]} />
+      <color attach="background" args={['#020713']} />
+      <fog attach="fog" args={['#040B1C', 56, 152]} />
       <WonderlandBackdrop />
       <Stars radius={125} depth={64} count={compact ? 2400 : 5200} factor={3.1} saturation={0} fade speed={0.22} />
       <Snowfall />
       <VolumetricBeam />
-      <Sparkles count={compact ? 170 : 340} scale={[96, 62, 88]} size={compact ? 2.1 : 2.8} speed={0.13} opacity={0.42} color="#D9CCFF" noise={1.1} />
+      <Sparkles count={compact ? 180 : 360} scale={[96, 62, 88]} size={compact ? 2.0 : 2.7} speed={0.12} opacity={0.44} color="#B9DFFF" noise={1.1} />
       <Environment files={`${import.meta.env.BASE_URL}dikhololo_night_1k.hdr`} background={false} />
 
-      <ambientLight intensity={0.32} color="#7887D9" />
-      <hemisphereLight args={['#9BB8FF', '#170B38', 0.58]} />
+      <ambientLight intensity={0.34} color="#78B5E8" />
+      <hemisphereLight args={['#A5DCFF', '#07152E', 0.62]} />
       <directionalLight
         castShadow={!compact}
         position={[15, 31, 18]}
-        intensity={2.15}
-        color="#FFE5BF"
+        intensity={2.05}
+        color="#CDEBFF"
         shadow-mapSize-width={compact ? 512 : 1024}
         shadow-mapSize-height={compact ? 512 : 1024}
         shadow-camera-left={-24}
@@ -806,9 +804,10 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, magicReind
         shadow-camera-far={90}
         shadow-bias={-0.00045}
       />
-      <pointLight position={[25, 25, 20]} intensity={145} color="#FFD7A0" distance={110} decay={2} />
-      <pointLight position={[-27, 13, -20]} intensity={115} color="#786AFF" distance={110} decay={2} />
-      <pointLight position={[0, -16, 10]} intensity={62} color="#FFE8D2" distance={75} decay={2} />
+      <pointLight position={[25, 25, 20]} intensity={150} color="#9ED9FF" distance={110} decay={2} />
+      <pointLight position={[-27, 13, -20]} intensity={118} color="#8B82FF" distance={110} decay={2} />
+      <pointLight position={[0, -16, 10]} intensity={68} color="#BFE6FF" distance={75} decay={2} />
+      <pointLight position={[0, 14, 8]} intensity={38} color="#FFE2B0" distance={70} decay={2} />
 
       <group position={[0, -6, 0]}>
         <WonderlandFloor state={sceneState} />
@@ -828,8 +827,8 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, magicReind
       <WishBurst phase={wishPhase} />
 
       <EffectComposer>
-        <Bloom luminanceThreshold={0.68} luminanceSmoothing={0.22} intensity={1.32} radius={0.72} mipmapBlur />
-        <Vignette eskil={false} offset={0.18} darkness={1.08} />
+        <Bloom luminanceThreshold={0.69} luminanceSmoothing={0.24} intensity={1.3} radius={0.76} mipmapBlur />
+        <Vignette eskil={false} offset={0.22} darkness={0.78} />
       </EffectComposer>
     </>
   );
