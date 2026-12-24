@@ -1,36 +1,86 @@
-# 互动圣诞树
+# Christmas Memories · A Tree Full of Love
 
-在浏览器里拼起一棵会发光的 3D 圣诞树。粒子、彩灯和圣诞拍立得可以聚成树，也可以散到星空中；圣诞树聚合后会缠绕蓝、紫、粉三色光粒子，做出 OK 手势还会召出一只由光粒子构成的鹿。树上的照片包括礼物、圣诞花环、姜饼、雪花球和红色挂饰，点开就能放大浏览。
+一棵可以沉浸其中的 **Luxury Christmas Wonderland** 3D 圣诞记忆艺术作品。午夜蓝与深紫色的星云夜空下，300 张奶油金边照片聚成一棵发光的圣诞树，香槟金灯海、飘雪、星尘和魔法粒子在树身周围缓慢流动。
 
-![圣诞树聚合后的实际运行截图](./preview.png)
+![Christmas Memories 实际运行截图](./preview.png)
+
+## 视觉与交互亮点
+
+- **梦幻夜空**：午夜蓝到深紫的动态渐变、远处星云、细腻星尘、缓慢飘落的雪花，以及柔和体积光、Bloom、暗角和环境雾。
+- **电影感圣诞树**：保留原有锥形树体与聚合逻辑，加入香槟金、暖白与少量冰蓝灯光、灯光呼吸、树顶动态辉光和环绕树身的金色魔法粒子。
+- **三色光粒子与 OK 鹿**：树聚合后缠绕蓝、紫、粉三色光粒子；比出 OK 手势会召出一只由三色光粒子构成的鹿。
+- **高级回忆系统**：保留原有 5 张照片素材和 300 张照片挂饰数量，改为实例化渲染的奶油白相框与柔和金色边缘光。照片均匀分布在树面外侧，带自然漂浮、轻微旋转和悬停放大。
+- **精致回忆详情**：点击照片或 **Open Memories** 后打开玻璃拟态回忆卡片，包含照片标题、短句、回忆文字、分页圆点与上一张/下一张导航。
+- **许愿仪式**：树聚合后点击树顶星星；画面渐暗、星星升起、金色粒子绽放并显示祝福文字，随后星光回归、圣诞树重新点亮。
+- **玻璃拟态界面**：Champagne Gold 强调色、极简排版、响应式布局，桌面和手机浏览器均可使用；开发调试按钮与调试状态不再显示。
+- **性能优化**：300 张照片从大量独立网格改为 5 个 `InstancedMesh` 绘制批次；粒子数量按屏幕宽度自适应，移动端降低雪量、星点、光粒子和阴影开销。
 
 ## 启动
 
-在项目目录安装依赖并启动开发服务器。
+项目使用 React、TypeScript、Vite、Three.js、React Three Fiber、Drei 和 Postprocessing。
 
 ```bash
 npm ci
 npm run dev
 ```
 
-打开终端显示的本地地址。点击 **Assemble Tree** 聚合，点击 **Disperse** 散开。拖动画面可以转动视角，滚轮可以缩放。点击树上的拍立得，或从左下角的 **Memories** 进入照片浏览。
+打开终端显示的本地地址（通常为 `http://127.0.0.1:5173/`）。
 
-运行 `npm run build` 会将生产文件输出到 `dist/`，随后可用 `npm run preview` 查看构建结果。
+生产构建与本地预览：
 
-## 手势
+```bash
+npm run build
+npm run preview
+```
 
-在本机地址或 HTTPS 页面上授权摄像头。握拳聚合、张掌散开，左右移手可以旋转视角。树聚合后比出 OK 手势，会显示三色光粒子组成的鹿，也可以点击画面右下角的 **✦ LIGHT DEER** 预览；选照片时，先用食指移动金色准星，再用拇指和食指捏合。看图时用食指横划翻页，张掌约半秒退出。
+## 操作方式
 
-识别在浏览器本地进行。模型、照片和环境光素材随项目提供。完整手势和键盘操作见[中文手势使用指南](./手势使用指南.md)。
+| 操作 | 效果 |
+| --- | --- |
+| 点击 **Disperse / Assemble Tree** | 让照片、装饰、灯光和粒子平滑散开或重新聚成圣诞树 |
+| 点击树顶星星 | 触发许愿仪式：渐暗、星星升起、金色粒子绽放、显示祝福，最后重新点亮 |
+| 点击 **✦ Light Deer** | 预览 OK 手势对应的三色光粒子鹿 |
+| 点击 **Open Memories** 或树上的照片 | 打开回忆详情；使用左右按钮或方向键切换，Esc 或右上角关闭 |
+| 拖动 / 滚轮 | 手动旋转视角与缩放；空闲时镜头会缓慢自动环绕并带轻微 3D 漂移 |
+
+### 摄像头手势
+
+在 `localhost`、`127.0.0.1` 或 HTTPS 页面授权摄像头后，手势在浏览器本地识别：
+
+- **握拳**：聚合圣诞树
+- **张掌**：散开圣诞树（查看照片时张掌约半秒可关闭详情）
+- **左右移手**：旋转视角
+- **OK 手势**：召出光粒子鹿（拇指与食指成圆，其余三指伸直，保持约 0.2 秒）
+- **食指瞄准 + 拇指食指捏合**：打开照片；查看照片时食指向左/右划可翻页
+
+完整说明见[中文手势使用指南](./手势使用指南.md)。
 
 ## 替换照片
 
-支持 **PNG、JPG 和 JPEG**。把图片放入 `public/photos/`，然后在 [`src/App.tsx`](./src/App.tsx) 的 `bodyPhotoPaths` 中填写文件名，保留真实扩展名。例如 `gifts.png` 或 `winter.jpg`。如果沿用已有文件名，直接覆盖对应文件即可。
+支持 **PNG、JPG 和 JPEG**。将图片放入 `public/photos/`，然后在 [`src/App.tsx`](./src/App.tsx) 的 `bodyPhotoPaths` 中更新文件名，保留真实扩展名。现有照片素材与数量保持不变：
 
-建议使用正方形图片。场景会将列表里的图片循环用在不同挂饰上，放大预览按列表顺序浏览。
+- `gifts.png`
+- `wreath.png`
+- `gingerbread.png`
+- `snow-globe.png`
+- `ornament.png`
+
+回忆详情中的标题和短句位于 [`src/PhotoViewer.tsx`](./src/PhotoViewer.tsx) 的 `memoryDetails`，可按自己的照片内容修改。
+
+## 验证
+
+```bash
+npm run lint
+npm run build
+node --test tests/handInteraction.test.mjs
+```
+
+手势测试覆盖捏合选图、张掌关闭、滑动翻页、握拳聚合、OK 手势去抖与防误触。建议同时运行 `npm run dev`，检查照片详情、散开/聚合、许愿仪式和桌面/移动端布局。
 
 ## 技术与素材来源
 
-项目使用 React、TypeScript、Vite、Three.js、React Three Fiber 和 MediaPipe。3D 场景基于[上游 Christmas Tree 项目](https://github.com/moleculemmeng020425/christmas-tree)，上游以 MIT 许可发布。
-
-当前圣诞主题图由内置 imagegen 生成。环境光使用 Greg Zaal 的 [Dikhololo Night](https://polyhaven.com/a/dikhololo_night)（CC0）。手势识别使用 [Google MediaPipe Gesture Recognizer](https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer)。
+- 3D 场景：Three.js、React Three Fiber、Drei、Postprocessing
+- 手势识别：Google MediaPipe Gesture Recognizer（本地运行）
+- 环境光：Greg Zaal 的 [Dikhololo Night](https://polyhaven.com/a/dikhololo_night)（CC0）
+- 圣诞主题图：项目内置生成素材
+- 3D 场景基础来自[上游 Christmas Tree 项目](https://github.com/moleculemmeng020425/christmas-tree)，上游以 MIT 许可发布

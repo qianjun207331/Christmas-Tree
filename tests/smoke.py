@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
-    page = browser.new_page(viewport={"width": 320, "height": 600}, is_mobile=True, has_touch=True)
+    page = browser.new_page(viewport={"width": 390, "height": 600}, is_mobile=True, has_touch=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
     page.route("https://**", lambda route: route.abort())
@@ -17,37 +17,49 @@ with sync_playwright() as playwright:
 
     with page.expect_response(lambda response: response.url.endswith("/photos/gifts.png") and response.ok):
         page.goto("http://127.0.0.1:4173/")
+
     expect(page.locator("canvas").first).to_be_visible()
-    assemble = page.get_by_role("button", name="Assemble Tree")
-    debug = page.get_by_role("button", name="DEBUG")
-    stats = page.locator(".tree-stats").bounding_box()
-    actions = page.locator(".tree-actions").bounding_box()
-    assert stats["y"] + stats["height"] < actions["y"]
-    assert actions["x"] >= 0
+    expect(page.locator(".hero-title h1")).to_contain_text("CHRISTMAS")
+    expect(page.locator(".hero-title h1")).to_contain_text("MEMORIES")
+    expect(page.locator(".hero-eyebrow")).to_have_text("A TREE FULL OF LOVE")
+    expect(page.locator(".memory-count")).to_have_text("300")
+    expect(page.locator(".debug")).to_have_count(0)
+
+    title = page.locator(".hero-title").bounding_box()
+    controls = page.locator(".scene-controls").bounding_box()
+    memories_panel = page.locator(".memories-panel").bounding_box()
+    assert title["x"] >= 0 and title["x"] + title["width"] <= 390
+    assert controls["x"] >= 0 and controls["x"] + controls["width"] <= 390
+    assert memories_panel["x"] >= 0 and memories_panel["x"] + memories_panel["width"] <= 390
+    assert controls["y"] + controls["height"] <= memories_panel["y"] + 0.5
 
     page.keyboard.press("Tab")
-    memories = page.get_by_role("button", name="Memories")
+    memories = page.get_by_role("button", name="Open Memories 300")
     expect(memories).to_be_focused()
     page.keyboard.press("Enter")
     preview = page.get_by_role("dialog", name="Photo preview")
     expect(preview.locator("img")).to_have_attribute("src", "/photos/gifts.png")
-    page.wait_for_function("document.querySelector('.photo-viewer img').naturalWidth > 0")
+    expect(preview.locator(".memory-story h2")).to_have_text("The Gift of Presence")
+    page.wait_for_function("document.querySelector('.memory-frame img').naturalWidth > 0")
     page.keyboard.press("ArrowRight")
     expect(preview.locator("img")).to_have_attribute("src", "/photos/wreath.png")
+    expect(preview.locator(".memory-story h2")).to_have_text("A Circle of Warmth")
     page.keyboard.press("Escape")
     expect(preview).not_to_be_visible()
     expect(memories).to_be_focused()
 
     page.keyboard.press("Tab")
-    expect(debug).to_be_focused()
-    page.keyboard.press("Tab")
-    expect(assemble).to_be_focused()
+    toggle = page.locator(".scene-controls .primary")
+    expect(toggle).to_be_focused()
     page.keyboard.press("Enter")
-    disperse = page.get_by_role("button", name="Disperse")
-    expect(disperse).to_be_visible()
-    disperse.tap()
-    expect(assemble).to_be_visible()
-    debug.tap()
-    expect(page.get_by_role("button", name="HIDE DEBUG")).to_have_attribute("aria-pressed", "true")
-    expect(page.get_by_text("ERROR: Camera denied")).to_be_visible(timeout=60_000)
+    expect(page.get_by_role("button", name="Assemble Tree")).to_be_visible()
+    deer = page.locator(".scene-controls .accent")
+    expect(deer).to_be_disabled()
+    page.get_by_role("button", name="Assemble Tree").click()
+    expect(page.get_by_role("button", name="Disperse")).to_be_visible()
+    deer.click()
+    expect(deer).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".deer-status")).to_have_class("deer-status visible")
+
+    expect(page.locator(".camera-note")).to_contain_text("Camera unavailable", timeout=60_000)
     assert not errors, errors

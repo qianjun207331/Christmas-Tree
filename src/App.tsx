@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback, useImperativeHandle, Suspense } from 'react';
-import type { ElementRef, Ref } from 'react';
+import type { CSSProperties, ElementRef, Ref } from 'react';
 import { Canvas, useFrame, useThree, extend } from '@react-three/fiber';
 import type { Object3DNode } from '@react-three/fiber';
 import {
@@ -7,7 +7,6 @@ import {
   Environment,
   PerspectiveCamera,
   shaderMaterial,
-  Float,
   Stars,
   Sparkles,
   useTexture
@@ -16,11 +15,13 @@ import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { MathUtils } from 'three';
 import * as random from 'maath/random';
-import { GestureRecognizer, FilesetResolver, DrawingUtils } from "@mediapipe/tasks-vision";
+import { GestureRecognizer, FilesetResolver } from "@mediapipe/tasks-vision";
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision';
 import { createHandInteraction, readHand } from './handInteraction';
-import { LightParticles, ParticleDeer } from './lightEffects';
+import { FairyLights, GoldenMagicParticles, LightParticles, ParticleDeer } from './lightEffects';
+import { Snowfall, VolumetricBeam, WishBurst, WonderlandBackdrop, WonderlandFloor } from './atmosphere';
 import PhotoViewer from './PhotoViewer';
+import type { WishPhase } from './wishTypes';
 import visionLoader from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
 import visionWasm from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url';
 import visionLoaderNoSimd from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_nosimd_internal.js?url';
@@ -37,25 +38,25 @@ const bodyPhotoPaths = [
 // --- 视觉配置 ---
 const CONFIG = {
   colors: {
-    emerald: '#004225', // 纯正祖母绿
-    gold: '#FFD700',
-    silver: '#ECEFF1',
-    red: '#D32F2F',
-    green: '#2E7D32',
-    white: '#FFFFFF',   // 纯白色
-    warmLight: '#FFD54F',
-    lights: ['#FF0000', '#00FF00', '#0000FF', '#FFFF00'], // 彩灯
-    // 拍立得边框颜色池 (复古柔和色系)
+    emerald: '#0B4A3A',
+    gold: '#F2CE88',
+    champagne: '#F7E3B5',
+    silver: '#EEF3FF',
+    red: '#9E2637',
+    green: '#1C614D',
+    white: '#FFF9EF',
+    warmLight: '#FFE1AE',
+    iceBlue: '#B7DEFF',
+    lights: ['#FFE1B0', '#FFF3DD', '#F2C36C', '#FFE9C2', '#B7DEFF'],
     borders: ['#FFFAF0', '#F0E68C', '#E6E6FA', '#FFB6C1', '#98FB98', '#87CEFA', '#FFDAB9'],
-    // 圣诞元素颜色
-    giftColors: ['#D32F2F', '#FFD700', '#1976D2', '#2E7D32'],
-    candyColors: ['#FF0000', '#FFFFFF']
+    giftColors: ['#9C2A3B', '#E0B45B', '#F3E2C4', '#5A7FAE', '#8B6AB8', '#D68B9B'],
+    candyColors: ['#B83248', '#FFF4E2']
   },
   counts: {
     foliage: 15000,
-    ornaments: 300,   // 拍立得照片数量
-    elements: 200,    // 圣诞元素数量
-    lights: 400       // 彩灯数量
+    ornaments: 300,
+    elements: 130,
+    lights: 330
   },
   tree: { height: 22, radius: 9 }, // 树体尺寸
   photos: {
@@ -67,10 +68,11 @@ const CONFIG = {
 const FoliageMaterial = shaderMaterial(
   { uTime: 0, uColor: new THREE.Color(CONFIG.colors.emerald), uProgress: 0 },
   `uniform float uTime; uniform float uProgress; attribute vec3 aTargetPos; attribute float aRandom;
-  varying vec2 vUv; varying float vMix;
+  varying vec2 vUv; varying float vMix; varying float vRandom;
   float cubicInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - 4.0 * pow(1.0 - t, 3.0); }
   void main() {
     vUv = uv;
+    vRandom = aRandom;
     vec3 noise = vec3(sin(uTime * 1.5 + position.x), cos(uTime + position.y), sin(uTime * 1.5 + position.z)) * 0.15;
     float t = cubicInOut(uProgress);
     vec3 finalPos = mix(position, aTargetPos + noise, t);
@@ -79,10 +81,11 @@ const FoliageMaterial = shaderMaterial(
     gl_Position = projectionMatrix * mvPosition;
     vMix = t;
   }`,
-  `uniform vec3 uColor; varying float vMix;
+  `uniform vec3 uColor; varying float vMix; varying float vRandom;
   void main() {
     float r = distance(gl_PointCoord, vec2(0.5)); if (r > 0.5) discard;
-    vec3 finalColor = mix(uColor * 0.3, uColor * 1.2, vMix);
+    vec3 finalColor = mix(uColor * 0.28, uColor * 1.38, vMix);
+    finalColor += vec3(0.035, 0.03, 0.012) * smoothstep(0.82, 1.0, vRandom) * vMix;
     gl_FragColor = vec4(finalColor, 1.0);
   }`
 );
@@ -139,8 +142,67 @@ const Foliage = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   );
 };
 
-// --- Component: Photo Ornaments (Double-Sided Polaroid) ---
+// --- Component: Photo Ornaments (Instanced Cream-and-Gold Memory Cards) ---
 type PhotoPicker = (point: { x: number; y: number }) => number | undefined;
+
+const createSeededRandom = (seed: number) => {
+  let value = seed >>> 0;
+  return () => {
+    value += 0x6D2B79F5;
+    let result = value;
+    result = Math.imul(result ^ (result >>> 15), result | 1);
+    result ^= result + Math.imul(result ^ (result >>> 7), result | 61);
+    return ((result ^ (result >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+const MEMORY_CARD_VERTEX = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const MEMORY_CARD_FRAGMENT = `
+  uniform sampler2D uMap;
+  uniform float uTime;
+  uniform vec3 uChampagne;
+  uniform vec3 uCream;
+  uniform vec3 uCreamShade;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 uv = vUv;
+    if (!gl_FrontFacing) uv.x = 1.0 - uv.x;
+    vec2 card = vec2(uv.x, uv.y * 1.2);
+    float edge = min(min(card.x, 1.0 - card.x), min(card.y, 1.2 - card.y));
+    float outerRim = 1.0 - smoothstep(0.018, 0.038, edge);
+
+    vec2 point = vec2(uv.x - 0.5, (uv.y - 0.5) * 1.2);
+    vec2 photoCenter = vec2(0.0, 0.04);
+    vec2 photoHalf = vec2(0.39);
+    vec2 delta = abs(point - photoCenter) - photoHalf;
+    float photoDistance = length(max(delta, 0.0)) + min(max(delta.x, delta.y), 0.0);
+    float insidePhoto = 1.0 - smoothstep(-0.006, 0.002, photoDistance);
+    float goldBevel = 1.0 - smoothstep(0.01, 0.027, abs(photoDistance));
+
+    vec2 photoUv = (point - photoCenter) / (photoHalf * 2.0) + 0.5;
+    vec3 photo = texture2D(uMap, clamp(photoUv, 0.0, 1.0)).rgb;
+    float sheen = 0.5 + 0.5 * sin((card.x + card.y) * 2.7 - uTime * 0.2);
+    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+
+    vec3 frame = mix(uCreamShade, uCream, 0.66 + 0.34 * sheen);
+    frame += grain * 0.012;
+    vec3 color = frame;
+    color = mix(color, uChampagne, goldBevel * 0.92);
+    color = mix(color, uChampagne, outerRim * 0.95);
+    color = mix(color, photo * (0.94 + sheen * 0.04), insidePhoto);
+    color += uChampagne * (outerRim * 0.24 + goldBevel * 0.2) * (0.7 + 0.3 * sheen);
+    gl_FragColor = vec4(color, 1.0);
+  }
+`;
 
 const PhotoOrnaments = ({ state, aiming, pickerRef, onPhoto }: {
   state: 'CHAOS' | 'FORMED';
@@ -150,134 +212,245 @@ const PhotoOrnaments = ({ state, aiming, pickerRef, onPhoto }: {
 }) => {
   const textures = useTexture(CONFIG.photos.body);
   const count = CONFIG.counts.ornaments;
-  const groupRef = useRef<THREE.Group>(null);
-  const camera = useThree(state => state.camera);
+  const camera = useThree(current => current.camera);
+  const width = useThree(current => current.size.width);
+  const compact = width < 700;
+  const meshesRef = useRef<Array<THREE.InstancedMesh | null>>([]);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  const cardGeometry = useMemo(() => new THREE.PlaneGeometry(1, 1.2), []);
+  const materials = useMemo(() => {
+    const champagne = new THREE.Color('#D3A55E');
+    const cream = new THREE.Color('#EFDCBD');
+    const creamShade = new THREE.Color('#BDA27A');
+    return textures.map(texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: texture },
+          uTime: { value: 0 },
+          uChampagne: { value: champagne },
+          uCream: { value: cream },
+          uCreamShade: { value: creamShade },
+        },
+        vertexShader: MEMORY_CARD_VERTEX,
+        fragmentShader: MEMORY_CARD_FRAGMENT,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+    });
+  }, [textures]);
+
+  const data = useMemo(() => {
+    const random = createSeededRandom(0x5A7057);
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const height = CONFIG.tree.height;
+    const radiusBase = CONFIG.tree.radius;
+    return new Array(count).fill(0).map((_, index) => {
+      const chaosPos = new THREE.Vector3(
+        (random() - 0.5) * 72,
+        (random() - 0.5) * 64,
+        (random() - 0.5) * 62
+      );
+      const fraction = (index + 0.5) / count;
+      const normalizedY = 1 - Math.sqrt(Math.max(0, 1 - fraction));
+      const y = -height / 2 + 0.9 + normalizedY * (height - 1.8);
+      const theta = index * goldenAngle + (random() - 0.5) * 0.34;
+      const radial = new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta));
+      const normal = new THREE.Vector3(
+        Math.cos(theta) * height,
+        radiusBase,
+        Math.sin(theta) * height
+      ).normalize();
+      const coneRadius = radiusBase * (1 - normalizedY);
+      const targetPos = radial.clone().multiplyScalar(coneRadius + 0.74 + (index % 3 === 0 ? 0.12 : 0));
+      targetPos.y = y;
+
+      const tier = random();
+      const scale = tier < 0.06
+        ? 0.9 + random() * 0.14
+        : tier < 0.3
+          ? 0.67 + random() * 0.13
+          : 0.45 + random() * 0.16;
+      const targetQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      const chaosQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+        random() * Math.PI * 2,
+        random() * Math.PI * 2,
+        random() * Math.PI * 2
+      ));
+      const rotationSpeed = new THREE.Vector3(
+        (random() - 0.5) * 0.9,
+        (random() - 0.5) * 0.75,
+        (random() - 0.5) * 0.9
+      );
+
+      return {
+        chaosPos,
+        targetPos,
+        currentPos: chaosPos.clone(),
+        chaosQuat,
+        targetQuat,
+        currentQuat: chaosQuat.clone(),
+        rotationSpeed,
+        scale,
+        weight: 0.7 + random() * 0.55,
+        hoverMix: 0,
+        textureIndex: index % textures.length,
+        floatPhase: random() * Math.PI * 2,
+        floatSpeed: 0.42 + random() * 0.46,
+        floatAmplitude: 0.055 + random() * 0.065,
+        wobbleAmplitude: 0.038 + random() * 0.032,
+        radial,
+        normal,
+      };
+    });
+  }, [count, textures.length]);
+
+  const groups = useMemo(() => {
+    const grouped = Array.from({ length: textures.length }, () => [] as number[]);
+    data.forEach((item, ornamentIndex) => grouped[item.textureIndex].push(ornamentIndex));
+    return grouped;
+  }, [data, textures.length]);
+
+  const slotByOrnament = useMemo(() => {
+    const slots = new Array<number>(count).fill(0);
+    groups.forEach(ids => ids.forEach((ornamentIndex, slot) => {
+      slots[ornamentIndex] = slot;
+    }));
+    return slots;
+  }, [count, groups]);
+
+  const temps = useMemo(() => ({
+    position: new THREE.Vector3(),
+    offset: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    spin: new THREE.Quaternion(),
+    wobble: new THREE.Quaternion(),
+    euler: new THREE.Euler(),
+    scale: new THREE.Vector3(),
+    matrix: new THREE.Matrix4(),
+  }), []);
+
+  const writeInstanceMatrix = (ornamentIndex: number) => {
+    const item = data[ornamentIndex];
+    const mesh = meshesRef.current[item.textureIndex];
+    if (!mesh) return;
+    temps.matrix.compose(temps.position, temps.quaternion, temps.scale);
+    mesh.setMatrixAt(slotByOrnament[ornamentIndex], temps.matrix);
+  };
+
+  useEffect(() => {
+    data.forEach((item, ornamentIndex) => {
+      temps.position.copy(item.currentPos);
+      temps.quaternion.copy(item.currentQuat);
+      temps.scale.setScalar(item.scale);
+      writeInstanceMatrix(ornamentIndex);
+    });
+    meshesRef.current.forEach(mesh => {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    });
+    return () => {
+      document.body.style.cursor = '';
+    };
+  // The temporary vectors in `temps` are stable for the component lifetime.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, slotByOrnament]);
 
   useImperativeHandle(pickerRef, () => {
     const raycaster = new THREE.Raycaster();
     return point => {
-      const group = groupRef.current;
-      if (!group) return;
       camera.updateWorldMatrix(true, false);
-      group.updateWorldMatrix(true, true);
+      const meshes = meshesRef.current.filter((mesh): mesh is THREE.InstancedMesh => mesh !== null);
       raycaster.setFromCamera(new THREE.Vector2(point.x * 2 - 1, 1 - point.y * 2), camera);
-      const hit = raycaster.intersectObject(group, true)[0];
-      const index = hit?.object.parent?.parent?.userData.photoIndex;
-      return typeof index === 'number' ? index : undefined;
+      const hit = raycaster.intersectObjects(meshes, false)[0];
+      if (!hit || hit.instanceId === undefined) return undefined;
+      const ornamentIds = hit.object.userData.ornamentIds as number[] | undefined;
+      const ornamentIndex = ornamentIds?.[hit.instanceId];
+      return ornamentIndex === undefined ? undefined : data[ornamentIndex]?.textureIndex;
     };
-  }, [camera]);
+  }, [camera, data]);
 
-  const borderGeometry = useMemo(() => new THREE.PlaneGeometry(1.2, 1.5), []);
-  const photoGeometry = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
-
-  const data = useMemo(() => {
-    return new Array(count).fill(0).map((_, i) => {
-      const chaosPos = new THREE.Vector3((Math.random()-0.5)*70, (Math.random()-0.5)*70, (Math.random()-0.5)*70);
-      const h = CONFIG.tree.height; const y = (Math.random() * h) - (h / 2);
-      const rBase = CONFIG.tree.radius;
-      const currentRadius = (rBase * (1 - (y + (h/2)) / h)) + 0.5;
-      const theta = Math.random() * Math.PI * 2;
-      const targetPos = new THREE.Vector3(currentRadius * Math.cos(theta), y, currentRadius * Math.sin(theta));
-
-      const isBig = Math.random() < 0.2;
-      const baseScale = isBig ? 2.2 : 0.8 + Math.random() * 0.6;
-      const weight = 0.8 + Math.random() * 1.2;
-      const borderColor = CONFIG.colors.borders[Math.floor(Math.random() * CONFIG.colors.borders.length)];
-
-      const rotationSpeed = {
-        x: (Math.random() - 0.5) * 1.0,
-        y: (Math.random() - 0.5) * 1.0,
-        z: (Math.random() - 0.5) * 1.0
-      };
-      const chaosRotation = new THREE.Euler(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
-
-      return {
-        chaosPos, targetPos, scale: baseScale, weight,
-        textureIndex: i % textures.length,
-        borderColor,
-        currentPos: chaosPos.clone(),
-        chaosRotation,
-        rotationSpeed,
-        wobbleOffset: Math.random() * 10,
-        wobbleSpeed: 0.5 + Math.random() * 0.5
-      };
-    });
-  }, [textures, count]);
-
-  useFrame((stateObj, delta) => {
-    if (!groupRef.current || aiming) return;
+  useFrame((stateObject, delta) => {
+    if (aiming) return;
     const isFormed = state === 'FORMED';
-    const time = stateObj.clock.elapsedTime;
+    const time = stateObject.clock.elapsedTime;
+    materials.forEach(material => {
+      material.uniforms.uTime.value = time;
+    });
 
-    groupRef.current.children.forEach((group, i) => {
-      const objData = data[i];
-      const target = isFormed ? objData.targetPos : objData.chaosPos;
-
-      objData.currentPos.lerp(target, delta * (isFormed ? 0.8 * objData.weight : 0.5));
-      group.position.copy(objData.currentPos);
-
+    data.forEach((item, ornamentIndex) => {
       if (isFormed) {
-         const targetLookPos = new THREE.Vector3(group.position.x * 2, group.position.y + 0.5, group.position.z * 2);
-         group.lookAt(targetLookPos);
+        item.currentPos.lerp(item.targetPos, 1 - Math.exp(-delta * 1.65 * item.weight));
+        item.currentQuat.slerp(item.targetQuat, 1 - Math.exp(-delta * 2.7));
+        item.hoverMix = MathUtils.damp(item.hoverMix, hoveredIndex === ornamentIndex ? 1 : 0, 10, delta);
 
-         const wobbleX = Math.sin(time * objData.wobbleSpeed + objData.wobbleOffset) * 0.05;
-         const wobbleZ = Math.cos(time * objData.wobbleSpeed * 0.8 + objData.wobbleOffset) * 0.05;
-         group.rotation.x += wobbleX;
-         group.rotation.z += wobbleZ;
-
+        const floatPhase = time * item.floatSpeed + item.floatPhase;
+        temps.offset.copy(item.normal).multiplyScalar(Math.sin(floatPhase) * item.floatAmplitude);
+        temps.offset.y += Math.cos(floatPhase * 0.78) * item.floatAmplitude * 0.65;
+        temps.position.copy(item.currentPos).add(temps.offset);
+        temps.euler.set(
+          Math.sin(floatPhase * 0.9) * item.wobbleAmplitude,
+          Math.sin(floatPhase * 0.56) * item.wobbleAmplitude * 0.8,
+          Math.cos(floatPhase * 0.74) * item.wobbleAmplitude
+        );
+        temps.wobble.setFromEuler(temps.euler);
+        temps.quaternion.copy(item.currentQuat).multiply(temps.wobble);
+        temps.scale.setScalar(item.scale * (1 + item.hoverMix * 0.3));
       } else {
-         group.rotation.x += delta * objData.rotationSpeed.x;
-         group.rotation.y += delta * objData.rotationSpeed.y;
-         group.rotation.z += delta * objData.rotationSpeed.z;
+        item.currentPos.lerp(item.chaosPos, 1 - Math.exp(-delta * 1.02));
+        item.hoverMix = MathUtils.damp(item.hoverMix, 0, 8, delta);
+        temps.euler.set(
+          item.rotationSpeed.x * delta,
+          item.rotationSpeed.y * delta,
+          item.rotationSpeed.z * delta
+        );
+        temps.spin.setFromEuler(temps.euler);
+        item.currentQuat.multiply(temps.spin);
+        temps.position.copy(item.currentPos);
+        temps.quaternion.copy(item.currentQuat);
+        temps.scale.setScalar(item.scale);
       }
+      writeInstanceMatrix(ornamentIndex);
+    });
+
+    meshesRef.current.forEach(mesh => {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
     });
   });
 
   return (
-    <group ref={groupRef}>
-      {data.map((obj, i) => (
-        <group
-          key={i}
-          scale={[obj.scale, obj.scale, obj.scale]}
-          rotation={state === 'CHAOS' ? obj.chaosRotation : [0,0,0]}
-          userData={{ photoIndex: obj.textureIndex }}
+    <>
+      {groups.map((ornamentIds, textureIndex) => (
+        <instancedMesh
+          key={textureIndex}
+          ref={mesh => { meshesRef.current[textureIndex] = mesh; }}
+          args={[cardGeometry, materials[textureIndex], ornamentIds.length]}
+          frustumCulled={false}
+          castShadow={!compact}
+          userData={{ ornamentIds }}
+          onPointerOver={event => {
+            event.stopPropagation();
+            if (event.instanceId === undefined) return;
+            const ornamentIndex = ornamentIds[event.instanceId];
+            if (ornamentIndex !== undefined) {
+              setHoveredIndex(ornamentIndex);
+              document.body.style.cursor = 'pointer';
+            }
+          }}
+          onPointerOut={() => {
+            setHoveredIndex(null);
+            document.body.style.cursor = '';
+          }}
           onClick={event => {
             if (event.delta > 4) return;
             event.stopPropagation();
-            onPhoto(obj.textureIndex);
+            if (event.instanceId === undefined) return;
+            const ornamentIndex = ornamentIds[event.instanceId];
+            if (ornamentIndex !== undefined) onPhoto(data[ornamentIndex].textureIndex);
           }}
-        >
-          {/* 正面 */}
-          <group position={[0, 0, 0.015]}>
-            <mesh geometry={photoGeometry}>
-              <meshStandardMaterial
-                map={textures[obj.textureIndex]}
-                roughness={0.5} metalness={0}
-                emissive={CONFIG.colors.white} emissiveMap={textures[obj.textureIndex]} emissiveIntensity={1.0}
-                side={THREE.FrontSide}
-              />
-            </mesh>
-            <mesh geometry={borderGeometry} position={[0, -0.15, -0.01]}>
-              <meshStandardMaterial color={obj.borderColor} roughness={0.9} metalness={0} side={THREE.FrontSide} />
-            </mesh>
-          </group>
-          {/* 背面 */}
-          <group position={[0, 0, -0.015]} rotation={[0, Math.PI, 0]}>
-            <mesh geometry={photoGeometry}>
-              <meshStandardMaterial
-                map={textures[obj.textureIndex]}
-                roughness={0.5} metalness={0}
-                emissive={CONFIG.colors.white} emissiveMap={textures[obj.textureIndex]} emissiveIntensity={1.0}
-                side={THREE.FrontSide}
-              />
-            </mesh>
-            <mesh geometry={borderGeometry} position={[0, -0.15, -0.01]}>
-              <meshStandardMaterial color={obj.borderColor} roughness={0.9} metalness={0} side={THREE.FrontSide} />
-            </mesh>
-          </group>
-        </group>
+        />
       ))}
-    </group>
+    </>
   );
 };
 
@@ -285,106 +458,148 @@ const PhotoOrnaments = ({ state, aiming, pickerRef, onPhoto }: {
 const ChristmasElements = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   const count = CONFIG.counts.elements;
   const groupRef = useRef<THREE.Group>(null);
+  const compact = useThree(current => current.size.width < 700);
 
-  const boxGeometry = useMemo(() => new THREE.BoxGeometry(0.8, 0.8, 0.8), []);
-  const sphereGeometry = useMemo(() => new THREE.SphereGeometry(0.5, 16, 16), []);
-  const caneGeometry = useMemo(() => new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), []);
+  const boxGeometry = useMemo(() => new THREE.BoxGeometry(0.62, 0.62, 0.62), []);
+  const sphereGeometry = useMemo(() => new THREE.SphereGeometry(0.43, 18, 18), []);
+  const caneGeometry = useMemo(() => new THREE.CylinderGeometry(0.115, 0.115, 1.05, 10), []);
+  const materials = useMemo(() => CONFIG.colors.giftColors.map(color => new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.26,
+    metalness: 0.68,
+    emissive: new THREE.Color(color),
+    emissiveIntensity: 0.16,
+  })), []);
 
   const data = useMemo(() => {
-    return new Array(count).fill(0).map(() => {
-      const chaosPos = new THREE.Vector3((Math.random()-0.5)*60, (Math.random()-0.5)*60, (Math.random()-0.5)*60);
+    const random = createSeededRandom(0xC0FFEE);
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    return new Array(count).fill(0).map((_, index) => {
+      const chaosPos = new THREE.Vector3(
+        (random() - 0.5) * 64,
+        (random() - 0.5) * 60,
+        (random() - 0.5) * 58
+      );
       const h = CONFIG.tree.height;
-      const y = (Math.random() * h) - (h / 2);
+      const fraction = (index + 0.5) / count;
+      const normalizedY = 1 - Math.sqrt(Math.max(0, 1 - fraction));
+      const y = -h / 2 + 0.65 + normalizedY * (h - 1.2);
       const rBase = CONFIG.tree.radius;
-      const currentRadius = (rBase * (1 - (y + (h/2)) / h)) * 0.95;
-      const theta = Math.random() * Math.PI * 2;
+      const currentRadius = rBase * (1 - normalizedY) + 0.18;
+      const theta = index * goldenAngle + 0.7 + (random() - 0.5) * 0.28;
 
       const targetPos = new THREE.Vector3(currentRadius * Math.cos(theta), y, currentRadius * Math.sin(theta));
 
-      const type = Math.floor(Math.random() * 3);
-      let color; let scale = 1;
-      if (type === 0) { color = CONFIG.colors.giftColors[Math.floor(Math.random() * CONFIG.colors.giftColors.length)]; scale = 0.8 + Math.random() * 0.4; }
-      else if (type === 1) { color = CONFIG.colors.giftColors[Math.floor(Math.random() * CONFIG.colors.giftColors.length)]; scale = 0.6 + Math.random() * 0.4; }
-      else { color = Math.random() > 0.5 ? CONFIG.colors.red : CONFIG.colors.white; scale = 0.7 + Math.random() * 0.3; }
+      const type = index % 3;
+      const colorIndex = (index * 3 + Math.floor(random() * 2)) % CONFIG.colors.giftColors.length;
+      const scale = type === 0
+        ? 0.62 + random() * 0.2
+        : type === 1
+          ? 0.56 + random() * 0.22
+          : 0.58 + random() * 0.18;
 
-      const rotationSpeed = { x: (Math.random()-0.5)*2.0, y: (Math.random()-0.5)*2.0, z: (Math.random()-0.5)*2.0 };
-      return { type, chaosPos, targetPos, color, scale, currentPos: chaosPos.clone(), chaosRotation: new THREE.Euler(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI), rotationSpeed };
+      const rotationSpeed = new THREE.Vector3(
+        (random() - 0.5) * 1.25,
+        (random() - 0.5) * 1.05,
+        (random() - 0.5) * 1.25
+      );
+      return {
+        type,
+        colorIndex,
+        chaosPos,
+        targetPos,
+        currentPos: chaosPos.clone(),
+        scale,
+        rotationSpeed,
+        swayPhase: random() * Math.PI * 2,
+        swaySpeed: 0.45 + random() * 0.45,
+        chaosRotation: new THREE.Euler(random() * Math.PI, random() * Math.PI, random() * Math.PI),
+      };
     });
   }, [count]);
 
-  useFrame((_, delta) => {
+  useFrame((stateObject, delta) => {
     if (!groupRef.current) return;
     const isFormed = state === 'FORMED';
+    const time = stateObject.clock.elapsedTime;
     groupRef.current.children.forEach((child, i) => {
       const mesh = child as THREE.Mesh;
       const objData = data[i];
       const target = isFormed ? objData.targetPos : objData.chaosPos;
-      objData.currentPos.lerp(target, delta * 1.5);
+      objData.currentPos.lerp(target, 1 - Math.exp(-delta * (isFormed ? 2.05 : 1.1)));
       mesh.position.copy(objData.currentPos);
-      mesh.rotation.x += delta * objData.rotationSpeed.x; mesh.rotation.y += delta * objData.rotationSpeed.y; mesh.rotation.z += delta * objData.rotationSpeed.z;
+      if (isFormed) {
+        const phase = time * objData.swaySpeed + objData.swayPhase;
+        mesh.rotation.x = MathUtils.damp(mesh.rotation.x, Math.sin(phase) * 0.075, 2.4, delta);
+        mesh.rotation.y = MathUtils.damp(mesh.rotation.y, Math.sin(phase * 0.55 + 1.2) * 0.08, 2.4, delta);
+        mesh.rotation.z = MathUtils.damp(mesh.rotation.z, Math.cos(phase * 0.72) * 0.07, 2.4, delta);
+      } else {
+        mesh.rotation.x += delta * objData.rotationSpeed.x;
+        mesh.rotation.y += delta * objData.rotationSpeed.y;
+        mesh.rotation.z += delta * objData.rotationSpeed.z;
+      }
     });
   });
 
   return (
     <group ref={groupRef}>
       {data.map((obj, i) => {
-        let geometry; if (obj.type === 0) geometry = boxGeometry; else if (obj.type === 1) geometry = sphereGeometry; else geometry = caneGeometry;
-        return ( <mesh key={i} scale={[obj.scale, obj.scale, obj.scale]} geometry={geometry} rotation={obj.chaosRotation}>
-          <meshStandardMaterial color={obj.color} roughness={0.3} metalness={0.4} emissive={obj.color} emissiveIntensity={0.2} />
-        </mesh> )})}
+        const geometry = obj.type === 0 ? boxGeometry : obj.type === 1 ? sphereGeometry : caneGeometry;
+        return (
+          <mesh
+            key={i}
+            scale={[obj.scale, obj.scale, obj.scale]}
+            geometry={geometry}
+            material={materials[obj.colorIndex]}
+            rotation={obj.chaosRotation}
+            castShadow={!compact}
+            receiveShadow
+          />
+        );
+      })}
     </group>
   );
 };
 
-// --- Component: Fairy Lights ---
-const FairyLights = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
-  const count = CONFIG.counts.lights;
-  const groupRef = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => new THREE.SphereGeometry(0.8, 8, 8), []);
-
-  const data = useMemo(() => {
-    return new Array(count).fill(0).map(() => {
-      const chaosPos = new THREE.Vector3((Math.random()-0.5)*60, (Math.random()-0.5)*60, (Math.random()-0.5)*60);
-      const h = CONFIG.tree.height; const y = (Math.random() * h) - (h / 2); const rBase = CONFIG.tree.radius;
-      const currentRadius = (rBase * (1 - (y + (h/2)) / h)) + 0.3; const theta = Math.random() * Math.PI * 2;
-      const targetPos = new THREE.Vector3(currentRadius * Math.cos(theta), y, currentRadius * Math.sin(theta));
-      const color = CONFIG.colors.lights[Math.floor(Math.random() * CONFIG.colors.lights.length)];
-      const speed = 2 + Math.random() * 3;
-      return { chaosPos, targetPos, color, speed, currentPos: chaosPos.clone(), timeOffset: Math.random() * 100 };
-    });
-  }, [count]);
-
-  useFrame((stateObj, delta) => {
-    if (!groupRef.current) return;
-    const isFormed = state === 'FORMED';
-    const time = stateObj.clock.elapsedTime;
-    groupRef.current.children.forEach((child, i) => {
-      const objData = data[i];
-      const target = isFormed ? objData.targetPos : objData.chaosPos;
-      objData.currentPos.lerp(target, delta * 2.0);
-      const mesh = child as THREE.Mesh;
-      mesh.position.copy(objData.currentPos);
-      const intensity = (Math.sin(time * objData.speed + objData.timeOffset) + 1) / 2;
-      if (mesh.material) { (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = isFormed ? 3 + intensity * 4 : 0; }
-    });
-  });
-
-  return (
-    <group ref={groupRef}>
-      {data.map((obj, i) => ( <mesh key={i} scale={[0.15, 0.15, 0.15]} geometry={geometry}>
-          <meshStandardMaterial color={obj.color} emissive={obj.color} emissiveIntensity={0} toneMapped={false} />
-        </mesh> ))}
-    </group>
-  );
+// --- Component: Top Star (Interactive Champagne-Gold Wishing Star) ---
+const makeStarGlowTexture = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) return new THREE.CanvasTexture(canvas);
+  const gradient = context.createRadialGradient(64, 64, 1, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(255, 250, 234, 1)');
+  gradient.addColorStop(0.18, 'rgba(255, 226, 164, 0.88)');
+  gradient.addColorStop(0.48, 'rgba(248, 190, 105, 0.28)');
+  gradient.addColorStop(1, 'rgba(255, 190, 100, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 };
 
-// --- Component: Top Star (No Photo, Pure Gold 3D Star) ---
-const TopStar = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
+const TopStar = ({ state, wishPhase, onWish }: {
+  state: 'CHAOS' | 'FORMED';
+  wishPhase: WishPhase;
+  onWish: () => void;
+}) => {
   const groupRef = useRef<THREE.Group>(null);
+  const haloRef = useRef<THREE.Sprite>(null);
+  const rayARef = useRef<THREE.Sprite>(null);
+  const rayBRef = useRef<THREE.Sprite>(null);
+  const starLightRef = useRef<THREE.PointLight>(null);
+  const [hovered, setHovered] = useState(false);
+  const compact = useThree(current => current.size.width < 700);
+  const baseY = CONFIG.tree.height / 2 + 1.8;
 
+  const glowTexture = useMemo(makeStarGlowTexture, []);
   const starShape = useMemo(() => {
     const shape = new THREE.Shape();
-    const outerRadius = 1.3; const innerRadius = 0.7; const points = 5;
+    const outerRadius = 1.34;
+    const innerRadius = 0.62;
+    const points = 5;
     for (let i = 0; i < points * 2; i++) {
       const radius = i % 2 === 0 ? outerRadius : innerRadius;
       const angle = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
@@ -397,112 +612,234 @@ const TopStar = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
     return shape;
   }, []);
 
-  const starGeometry = useMemo(() => {
-    return new THREE.ExtrudeGeometry(starShape, {
-      depth: 0.4, // 增加一点厚度
-      bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3,
-    });
-  }, [starShape]);
+  const starGeometry = useMemo(() => new THREE.ExtrudeGeometry(starShape, {
+    depth: 0.42,
+    bevelEnabled: true,
+    bevelThickness: 0.09,
+    bevelSize: 0.08,
+    bevelSegments: 3,
+  }), [starShape]);
 
-  // 纯金材质
   const goldMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.gold,
-    emissive: CONFIG.colors.gold,
-    emissiveIntensity: 1.5, // 适中亮度，既发光又有质感
-    roughness: 0.1,
-    metalness: 1.0,
+    color: '#F5D28E',
+    emissive: '#E8B35C',
+    emissiveIntensity: 1.25,
+    roughness: 0.2,
+    metalness: 0.82,
   }), []);
 
-  useFrame((_, delta) => {
-    if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.5;
-      const targetScale = state === 'FORMED' ? 1 : 0;
-      groupRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), delta * 3);
+  useEffect(() => () => {
+    document.body.style.cursor = '';
+  }, []);
+
+  useFrame((stateObject, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const time = stateObject.clock.elapsedTime;
+    const formed = state === 'FORMED';
+    const ritualLift = wishPhase === 'rising' || wishPhase === 'bloom' || wishPhase === 'message';
+    const targetY = baseY + (ritualLift ? 4.35 : 0);
+    group.position.y = MathUtils.damp(group.position.y, targetY, wishPhase === 'rising' ? 2.15 : 2.7, delta);
+    group.position.x = Math.sin(time * 0.44) * 0.08 * (formed ? 1 : 0);
+
+    const celebration = wishPhase === 'bloom' || wishPhase === 'message';
+    const relighting = wishPhase === 'relighting';
+    group.rotation.y = MathUtils.damp(
+      group.rotation.y,
+      Math.sin(time * (celebration ? 0.95 : 0.48)) * (celebration ? 0.5 : 0.24),
+      2.6,
+      delta
+    );
+
+    const baseScale = formed ? (hovered ? 1.08 : 1) : 0;
+    const wishScale = celebration ? 1.25 : relighting ? 1.12 : 1;
+    const scale = MathUtils.damp(group.scale.x, baseScale * wishScale, 4.2, delta);
+    group.scale.setScalar(scale);
+
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.15);
+    goldMaterial.emissiveIntensity = 1.12 + pulse * 0.38 + (celebration ? 1.55 : 0) + (relighting ? 1.8 : 0);
+
+    if (haloRef.current) {
+      const material = haloRef.current.material as THREE.SpriteMaterial;
+      const targetOpacity = formed ? 0.3 + pulse * 0.085 + (celebration ? 0.22 : 0) + (relighting ? 0.16 : 0) : 0;
+      material.opacity = MathUtils.damp(material.opacity, targetOpacity, 3.2, delta);
+      const haloScale = 5.35 + pulse * 0.55 + (celebration ? 3.4 : 0) + (relighting ? 1.9 : 0);
+      haloRef.current.scale.set(haloScale, haloScale, 1);
+    }
+    if (rayARef.current) {
+      const material = rayARef.current.material as THREE.SpriteMaterial;
+      material.opacity = MathUtils.damp(material.opacity, formed ? 0.13 + pulse * 0.055 + (celebration ? 0.18 : 0) : 0, 3, delta);
+      material.rotation = time * 0.12;
+      const rayLength = 9.4 + pulse * 0.85 + (celebration ? 4.0 : 0);
+      rayARef.current.scale.set(rayLength, 2.15 + pulse * 0.3, 1);
+    }
+    if (rayBRef.current) {
+      const material = rayBRef.current.material as THREE.SpriteMaterial;
+      material.opacity = MathUtils.damp(material.opacity, formed ? 0.11 + pulse * 0.045 + (celebration ? 0.15 : 0) : 0, 3, delta);
+      material.rotation = -0.72 - time * 0.09;
+      const rayLength = 8.8 + pulse * 0.8 + (celebration ? 3.6 : 0);
+      rayBRef.current.scale.set(1.95 + pulse * 0.28, rayLength, 1);
+    }
+    if (starLightRef.current) {
+      starLightRef.current.intensity = formed ? 15 + pulse * 9 + (celebration ? 36 : 0) + (relighting ? 30 : 0) : 0;
     }
   });
 
   return (
-    <group ref={groupRef} position={[0, CONFIG.tree.height / 2 + 1.8, 0]}>
-      <Float speed={2} rotationIntensity={0.2} floatIntensity={0.2}>
-        <mesh geometry={starGeometry} material={goldMaterial} />
-      </Float>
+    <group
+      ref={groupRef}
+      position={[0, baseY, 0]}
+      onClick={event => {
+        event.stopPropagation();
+        if (state === 'FORMED' && wishPhase === 'idle') onWish();
+      }}
+      onPointerOver={event => {
+        event.stopPropagation();
+        if (state !== 'FORMED' || wishPhase !== 'idle') return;
+        setHovered(true);
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        setHovered(false);
+        document.body.style.cursor = '';
+      }}
+    >
+      <mesh geometry={starGeometry} material={goldMaterial} castShadow={!compact} />
+      <sprite ref={haloRef} scale={[6.8, 6.8, 1]}>
+        <spriteMaterial map={glowTexture} color="#FFD79A" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+      <sprite ref={rayARef} scale={[11.5, 2.15, 1]} rotation={[0, 0, 0.25]}>
+        <spriteMaterial map={glowTexture} color="#FFE3AE" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+      <sprite ref={rayBRef} scale={[1.95, 10.6, 1]} rotation={[0, 0, -0.72]}>
+        <spriteMaterial map={glowTexture} color="#FFD08A" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+      <pointLight ref={starLightRef} color="#FFD28A" intensity={0} distance={24} decay={2} />
+      <mesh>
+        <sphereGeometry args={[2.55, 12, 12]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
     </group>
   );
 };
 
 // --- Main Scene Experience ---
-const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, pickerRef, onPhoto }: {
+const DESKTOP_CAMERA_POSITION: [number, number, number] = [0, 7.5, 59];
+const MOBILE_CAMERA_POSITION: [number, number, number] = [0, 5, 84];
+
+const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, wishPhase, onWish, pickerRef, onPhoto }: {
   sceneState: 'CHAOS' | 'FORMED';
   rotationSpeed: number;
   aiming: boolean;
   deerVisible: boolean;
+  wishPhase: WishPhase;
+  onWish: () => void;
   pickerRef: Ref<PhotoPicker>;
   onPhoto: (index: number) => void;
 }) => {
   const controlsRef = useRef<ElementRef<typeof OrbitControls>>(null);
-  useFrame(() => {
-    if (controlsRef.current) {
-      controlsRef.current.setAzimuthalAngle(controlsRef.current.getAzimuthalAngle() + rotationSpeed);
-      controlsRef.current.update();
+  const compact = useThree(current => current.size.width < 700);
+
+  useFrame((state, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const time = state.clock.elapsedTime;
+    if (rotationSpeed !== 0) {
+      controls.setAzimuthalAngle(controls.getAzimuthalAngle() + rotationSpeed);
     }
+    const idleAndFormed = sceneState === 'FORMED' && !aiming && wishPhase === 'idle';
+    controls.target.x = MathUtils.damp(controls.target.x, idleAndFormed ? Math.sin(time * 0.17) * 0.34 : 0, 0.9, delta);
+    controls.target.y = MathUtils.damp(controls.target.y, idleAndFormed ? Math.sin(time * 0.23) * 0.26 : 0, 0.9, delta);
+    controls.autoRotate = idleAndFormed && rotationSpeed === 0;
+    controls.autoRotateSpeed = 0.24;
+    controls.enabled = wishPhase === 'idle';
+    controls.update();
   });
 
   return (
     <>
-      <PerspectiveCamera makeDefault position={[0, 8, 60]} fov={45} />
-      <OrbitControls ref={controlsRef} enablePan={false} enableZoom={true} minDistance={30} maxDistance={120} autoRotate={!aiming && rotationSpeed === 0 && sceneState === 'FORMED'} autoRotateSpeed={0.3} maxPolarAngle={Math.PI / 1.7} />
+      <PerspectiveCamera
+        key={compact ? 'mobile-camera' : 'desktop-camera'}
+        makeDefault
+        position={compact ? MOBILE_CAMERA_POSITION : DESKTOP_CAMERA_POSITION}
+        fov={compact ? 50 : 45}
+      />
+      <OrbitControls
+        ref={controlsRef}
+        enablePan={false}
+        enableZoom
+        enableDamping
+        dampingFactor={0.055}
+        minDistance={30}
+        maxDistance={compact ? 140 : 120}
+        autoRotateSpeed={0.24}
+        maxPolarAngle={Math.PI / 1.68}
+      />
 
-      <color attach="background" args={['#000300']} />
-      <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={1} />
+      <color attach="background" args={['#03050F']} />
+      <fog attach="fog" args={['#07081D', 58, 155]} />
+      <WonderlandBackdrop />
+      <Stars radius={125} depth={64} count={compact ? 2400 : 5200} factor={3.1} saturation={0} fade speed={0.22} />
+      <Snowfall />
+      <VolumetricBeam />
+      <Sparkles count={compact ? 170 : 340} scale={[96, 62, 88]} size={compact ? 2.1 : 2.8} speed={0.13} opacity={0.42} color="#D9CCFF" noise={1.1} />
       <Environment files={`${import.meta.env.BASE_URL}dikhololo_night_1k.hdr`} background={false} />
 
-      <ambientLight intensity={0.4} color="#003311" />
-      <pointLight position={[30, 30, 30]} intensity={100} color={CONFIG.colors.warmLight} />
-      <pointLight position={[-30, 10, -30]} intensity={50} color={CONFIG.colors.gold} />
-      <pointLight position={[0, -20, 10]} intensity={30} color="#ffffff" />
+      <ambientLight intensity={0.32} color="#7887D9" />
+      <hemisphereLight args={['#9BB8FF', '#170B38', 0.58]} />
+      <directionalLight
+        castShadow={!compact}
+        position={[15, 31, 18]}
+        intensity={2.15}
+        color="#FFE5BF"
+        shadow-mapSize-width={compact ? 512 : 1024}
+        shadow-mapSize-height={compact ? 512 : 1024}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={28}
+        shadow-camera-bottom={-24}
+        shadow-camera-near={1}
+        shadow-camera-far={90}
+        shadow-bias={-0.00045}
+      />
+      <pointLight position={[25, 25, 20]} intensity={145} color="#FFD7A0" distance={110} decay={2} />
+      <pointLight position={[-27, 13, -20]} intensity={115} color="#786AFF" distance={110} decay={2} />
+      <pointLight position={[0, -16, 10]} intensity={62} color="#FFE8D2" distance={75} decay={2} />
 
       <group position={[0, -6, 0]}>
+        <WonderlandFloor state={sceneState} />
         <Foliage state={sceneState} />
+        <FairyLights state={sceneState} />
         <LightParticles state={sceneState} />
+        <GoldenMagicParticles state={sceneState} />
         <Suspense fallback={null}>
-           <PhotoOrnaments state={sceneState} aiming={aiming} pickerRef={pickerRef} onPhoto={onPhoto} />
-           <ChristmasElements state={sceneState} />
-           <FairyLights state={sceneState} />
-           <TopStar state={sceneState} />
+          <PhotoOrnaments state={sceneState} aiming={aiming} pickerRef={pickerRef} onPhoto={onPhoto} />
+          <ChristmasElements state={sceneState} />
+          <TopStar state={sceneState} wishPhase={wishPhase} onWish={onWish} />
         </Suspense>
         <ParticleDeer visible={deerVisible} />
-        <Sparkles count={600} scale={50} size={8} speed={0.4} opacity={0.4} color={CONFIG.colors.silver} />
       </group>
 
+      <WishBurst phase={wishPhase} />
+
       <EffectComposer>
-        <Bloom luminanceThreshold={0.8} luminanceSmoothing={0.1} intensity={1.5} radius={0.5} mipmapBlur />
-        <Vignette eskil={false} offset={0.1} darkness={1.2} />
+        <Bloom luminanceThreshold={0.68} luminanceSmoothing={0.22} intensity={1.32} radius={0.72} mipmapBlur />
+        <Vignette eskil={false} offset={0.18} darkness={1.08} />
       </EffectComposer>
     </>
   );
 };
 
 // --- Gesture Controller ---
-const GestureController = ({ onHand, onStatus, debugMode }: {
+const GestureController = ({ onHand, onStatus }: {
   onHand: (landmarks: NormalizedLandmark[] | undefined, pose: string | undefined, aspectRatio: number, now: number) => 'pinch' | 'ok' | undefined;
   onStatus: (status: string) => void;
-  debugMode: boolean;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const debugRef = useRef(debugMode);
-
-  useEffect(() => {
-    debugRef.current = debugMode;
-  }, [debugMode]);
 
   useEffect(() => {
     const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    const drawingUtils = ctx && new DrawingUtils(ctx);
+    if (!video) return;
     let recognizer: GestureRecognizer | undefined;
     let stream: MediaStream | undefined;
     let frame = 0;
@@ -526,26 +863,7 @@ const GestureController = ({ onHand, onStatus, debugMode }: {
         const results = recognizer.recognizeForVideo(video, now);
         const gesture = results.gestures[0]?.[0];
         const name = gesture && gesture.score > 0.4 ? gesture.categoryName : undefined;
-        const feedback = onHand(results.landmarks[0], name, video.videoWidth / video.videoHeight, now);
-
-        if (debugRef.current && ctx && drawingUtils) {
-          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-          }
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          for (const landmarks of results.landmarks) {
-            drawingUtils.drawConnectors(landmarks, GestureRecognizer.HAND_CONNECTIONS, { color: "#FFD700", lineWidth: 2 });
-            drawingUtils.drawLandmarks(landmarks, { color: "#FF0000", lineWidth: 1 });
-          }
-          onStatus(feedback === 'ok'
-            ? "DETECTED: OK · LIGHT DEER"
-            : feedback === 'pinch'
-              ? "DETECTED: Pinch"
-              : name ? `DETECTED: ${name}` : "AI READY: NO HAND");
-        } else {
-          onStatus("AI READY: SHOW HAND");
-        }
+        onHand(results.landmarks[0], name, video.videoWidth / video.videoHeight, now);
       }
       frame = requestAnimationFrame(predictWebcam);
     };
@@ -586,34 +904,37 @@ const GestureController = ({ onHand, onStatus, debugMode }: {
     return () => {
       cancelled = true;
       release();
-      drawingUtils?.close();
     };
   }, [onHand, onStatus]);
 
   return (
-    <>
-      <video ref={videoRef} style={{ opacity: debugMode ? 0.6 : 0, position: 'fixed', top: 0, right: 0, width: debugMode ? '320px' : '1px', maxWidth: '100vw', zIndex: debugMode ? 100 : -1, pointerEvents: 'none', transform: 'scaleX(-1)' }} playsInline muted autoPlay />
-      <canvas ref={canvasRef} style={{ position: 'fixed', top: 0, right: 0, width: debugMode ? '320px' : '1px', maxWidth: '100vw', height: debugMode ? 'auto' : '1px', zIndex: debugMode ? 101 : -1, pointerEvents: 'none', transform: 'scaleX(-1)' }} />
-    </>
+    <video ref={videoRef} style={{ opacity: 0, position: 'fixed', top: 0, right: 0, width: '1px', height: '1px', zIndex: -1, pointerEvents: 'none', transform: 'scaleX(-1)' }} playsInline muted autoPlay />
   );
 };
 
 // --- App Entry ---
 export default function GrandTreeApp() {
-  const [sceneState, setSceneState] = useState<'CHAOS' | 'FORMED'>('CHAOS');
+  const [sceneState, setSceneState] = useState<'CHAOS' | 'FORMED'>('FORMED');
   const [rotationSpeed, setRotationSpeed] = useState(0);
   const [aiStatus, setAiStatus] = useState("INITIALIZING...");
-  const [debugMode, setDebugMode] = useState(false);
   const [aiming, setAiming] = useState(false);
   const [okDeerVisible, setOkDeerVisible] = useState(false);
   const [deerPreview, setDeerPreview] = useState(false);
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
+  const [wishPhase, setWishPhase] = useState<WishPhase>('idle');
   const currentPhoto = useRef<number | null>(null);
   const pickerRef = useRef<PhotoPicker>(null);
   const reticleRef = useRef<HTMLDivElement>(null);
   const handState = useRef(createHandInteraction());
   const okDeerVisibleRef = useRef(false);
+  const wishTimers = useRef<number[]>([]);
   const deerVisible = okDeerVisible || deerPreview;
+  const wishInProgress = wishPhase !== 'idle';
+
+  useEffect(() => () => {
+    wishTimers.current.forEach(timer => window.clearTimeout(timer));
+    wishTimers.current = [];
+  }, []);
 
   const showPhoto = useCallback((index: number | null) => {
     currentPhoto.current = index;
@@ -626,8 +947,40 @@ export default function GrandTreeApp() {
     if (currentPhoto.current !== null) showPhoto((currentPhoto.current + direction + length) % length);
   }, [showPhoto]);
 
+  const startWish = useCallback(() => {
+    if (sceneState !== 'FORMED' || wishPhase !== 'idle' || currentPhoto.current !== null) return;
+    wishTimers.current.forEach(timer => window.clearTimeout(timer));
+    wishTimers.current = [];
+    setWishPhase('dimming');
+    const schedule = (phase: WishPhase, delay: number) => {
+      wishTimers.current.push(window.setTimeout(() => setWishPhase(phase), delay));
+    };
+    schedule('rising', 650);
+    schedule('bloom', 1450);
+    schedule('message', 2000);
+    schedule('relighting', 5800);
+    schedule('idle', 7200);
+  }, [sceneState, wishPhase]);
+
+  const toggleTreeState = useCallback(() => {
+    if (wishPhase !== 'idle') return;
+    if (sceneState === 'FORMED') {
+      setDeerPreview(false);
+      setSceneState('CHAOS');
+    } else {
+      setSceneState('FORMED');
+    }
+  }, [sceneState, wishPhase]);
+
   const handleHand = useCallback((landmarks: NormalizedLandmark[] | undefined, pose: string | undefined, aspectRatio: number, now: number): 'pinch' | 'ok' | undefined => {
     const viewing = currentPhoto.current !== null;
+    if (wishPhase !== 'idle') {
+      const reticle = reticleRef.current;
+      if (reticle) reticle.hidden = true;
+      setAiming(false);
+      setRotationSpeed(0);
+      return undefined;
+    }
     const { aim, command, rotation, pinched, ok } = readHand(handState.current, landmarks, pose, aspectRatio, viewing, now);
     if (ok !== okDeerVisibleRef.current) {
       okDeerVisibleRef.current = ok;
@@ -658,54 +1011,111 @@ export default function GrandTreeApp() {
       case 'assemble': setSceneState('FORMED'); break;
     }
     return ok ? 'ok' : pinched ? 'pinch' : undefined;
-  }, [showPhoto, stepPhoto]);
+  }, [showPhoto, stepPhoto, wishPhase]);
 
   return (
-    <div style={{ width: '100vw', height: '100vh', backgroundColor: '#000', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0, zIndex: 1 }}>
-        <Canvas dpr={[1, 2]} gl={{ toneMapping: THREE.ReinhardToneMapping }} shadows>
-            <Experience sceneState={sceneState} rotationSpeed={rotationSpeed} aiming={aiming || photoIndex !== null} deerVisible={deerVisible} pickerRef={pickerRef} onPhoto={showPhoto} />
+    <div className="app-shell" data-wish={wishPhase}>
+      <div className="scene-layer">
+        <Canvas
+          dpr={[1, 1.8]}
+          shadows="soft"
+          gl={{
+            antialias: true,
+            alpha: false,
+            powerPreference: 'high-performance',
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.05,
+          }}
+        >
+          <Experience
+            sceneState={sceneState}
+            rotationSpeed={rotationSpeed}
+            aiming={aiming || photoIndex !== null}
+            deerVisible={deerVisible}
+            wishPhase={wishPhase}
+            onWish={startWish}
+            pickerRef={pickerRef}
+            onPhoto={showPhoto}
+          />
         </Canvas>
       </div>
-      <GestureController onHand={handleHand} onStatus={setAiStatus} debugMode={debugMode} />
+
+      <div className="ambient-grain" aria-hidden="true" />
+      <GestureController onHand={handleHand} onStatus={setAiStatus} />
       <div className="hand-reticle" ref={reticleRef} hidden aria-hidden="true" />
-      <div className={`deer-status${deerVisible ? ' visible' : ''}`} aria-hidden={!deerVisible}>OK · LIGHT DEER</div>
+      <div className={`deer-status${deerVisible ? ' visible' : ''}`} aria-hidden={!deerVisible}>✦ LIGHT DEER</div>
       <PhotoViewer photos={bodyPhotoPaths} index={photoIndex} onClose={() => showPhoto(null)} onStep={stepPhoto} />
 
-      {/* UI - Stats */}
-      <div className="tree-stats" style={{ position: 'absolute', color: '#888', zIndex: 10, fontFamily: 'sans-serif', userSelect: 'none' }}>
-        <div style={{ marginBottom: '15px' }}>
-          <button className="photo-gallery-trigger" onClick={() => showPhoto(0)}>Memories</button>
-          <p style={{ fontSize: '24px', color: '#FFD700', fontWeight: 'bold', margin: 0 }}>
-            {CONFIG.counts.ornaments.toLocaleString()} <span style={{ fontSize: '10px', color: '#555', fontWeight: 'normal' }}>POLAROIDS</span>
-          </p>
-        </div>
-        <div>
-          <p style={{ fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '4px' }}>Foliage</p>
-          <p style={{ fontSize: '24px', color: '#004225', fontWeight: 'bold', margin: 0 }}>
-            {(CONFIG.counts.foliage / 1000).toFixed(0)}K <span style={{ fontSize: '10px', color: '#555', fontWeight: 'normal' }}>EMERALD NEEDLES</span>
-          </p>
-        </div>
+      <header className="hero-title">
+        <p className="hero-eyebrow">A TREE FULL OF LOVE</p>
+        <h1>
+          <span>CHRISTMAS</span>
+          <span>MEMORIES</span>
+        </h1>
+        <p className="hero-caption">An immersive keepsake of light, wonder &amp; togetherness.</p>
+      </header>
+
+      <aside className="memories-panel glass-panel">
+        <span className="panel-eyebrow">THE GALLERY</span>
+        <button className="memory-button" onClick={() => showPhoto(0)} disabled={wishInProgress}>
+          <span>Open Memories</span>
+          <span className="memory-count">{CONFIG.counts.ornaments}</span>
+        </button>
+        <p className="panel-note">Five little worlds, wrapped in light.</p>
+      </aside>
+
+      <nav className="scene-controls glass-panel" aria-label="Scene controls">
+        <button className="control-button primary" onClick={toggleTreeState} disabled={wishInProgress}>
+          <span className="control-icon" aria-hidden="true">{sceneState === 'CHAOS' ? '✦' : '✧'}</span>
+          <span>{sceneState === 'CHAOS' ? 'Assemble Tree' : 'Disperse'}</span>
+        </button>
+        <span className="control-divider" aria-hidden="true" />
+        <button
+          className="control-button accent"
+          aria-pressed={deerPreview}
+          disabled={wishInProgress || sceneState === 'CHAOS'}
+          onClick={() => setDeerPreview(preview => !preview)}
+        >
+          <span aria-hidden="true">✦</span>
+          <span>Light Deer</span>
+        </button>
+      </nav>
+
+      <div className={`wish-hint${sceneState === 'FORMED' && wishPhase === 'idle' && photoIndex === null ? ' visible' : ''}`}>
+        Click the star to make a wish
       </div>
 
-      {/* UI - Buttons */}
-      <div className="tree-actions" style={{ position: 'absolute', zIndex: 10, display: 'flex', gap: '10px' }}>
-        <button aria-pressed={debugMode} onClick={() => setDebugMode(!debugMode)} style={{ padding: '12px 15px', backgroundColor: debugMode ? '#FFD700' : 'rgba(0,0,0,0.5)', border: '1px solid #FFD700', color: debugMode ? '#000' : '#FFD700', fontFamily: 'sans-serif', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', backdropFilter: 'blur(4px)' }}>
-           {debugMode ? 'HIDE DEBUG' : '🛠 DEBUG'}
-        </button>
-        <button onClick={() => setSceneState(s => s === 'CHAOS' ? 'FORMED' : 'CHAOS')} style={{ padding: '12px 30px', backgroundColor: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255, 215, 0, 0.5)', color: '#FFD700', fontFamily: 'serif', fontSize: '14px', fontWeight: 'bold', letterSpacing: '3px', textTransform: 'uppercase', cursor: 'pointer', backdropFilter: 'blur(4px)' }}>
-           {sceneState === 'CHAOS' ? 'Assemble Tree' : 'Disperse'}
-        </button>
-        <button aria-pressed={deerPreview} onClick={() => setDeerPreview(preview => !preview)} title="Preview the OK-gesture light deer" style={{ padding: '12px 15px', backgroundColor: deerPreview ? '#FF68C8' : 'rgba(0,0,0,0.5)', border: '1px solid rgba(255, 104, 200, 0.65)', color: deerPreview ? '#16071f' : '#FF9BDB', fontFamily: 'sans-serif', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', backdropFilter: 'blur(4px)' }}>
-           ✦ LIGHT DEER
-        </button>
-      </div>
+      {aiStatus.includes('ERROR') && (
+        <div className="camera-note" role="status">Camera unavailable — use the buttons to explore.</div>
+      )}
 
-      {/* UI - AI Status */}
-      <div style={{ position: 'absolute', top: '20px', left: '50%', transform: 'translateX(-50%)', color: aiStatus.includes('ERROR') ? '#FF0000' : 'rgba(255, 215, 0, 0.4)', fontSize: '10px', letterSpacing: '2px', zIndex: 10, background: 'rgba(0,0,0,0.5)', padding: '4px 8px', borderRadius: '4px' }}>
-        {aiStatus}
-        {aiStatus === "AI READY: SHOW HAND" && <div className="hand-hint">Fist: tree · OK: light deer · Pinch: photo</div>}
-      </div>
+      <div className="wish-overlay" aria-hidden="true" />
+      <section className="wish-ceremony" aria-live="polite" aria-hidden={wishPhase !== 'bloom' && wishPhase !== 'message'}>
+        {(wishPhase === 'bloom' || wishPhase === 'message') && (
+          <div className="wish-bloom" aria-hidden="true">
+            <span className="wish-aura" />
+            {Array.from({ length: 28 }, (_, index) => (
+              <span
+                key={index}
+                className="wish-spark"
+                style={{
+                  '--angle': `${(index / 28) * 360}deg`,
+                  '--distance': `${150 + (index % 5) * 38}px`,
+                  '--delay': `${(index % 7) * 34}ms`,
+                  '--size': `${3 + (index % 4)}px`,
+                } as CSSProperties}
+              />
+            ))}
+          </div>
+        )}
+        <div className="wish-copy">
+          <p className="wish-kicker">A WISH FOR YOU</p>
+          <h2>愿所念皆星河<br />所愿皆成真</h2>
+          <div className="wish-divider" aria-hidden="true"><span /></div>
+          <p className="wish-message">愿灯火长明，所爱常伴，<br />所有回忆都被温柔收藏。</p>
+          <p className="wish-signature">Merry Christmas · with all our love</p>
+        </div>
+      </section>
     </div>
   );
 }

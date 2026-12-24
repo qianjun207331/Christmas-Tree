@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { extend, useFrame } from '@react-three/fiber';
+import { extend, useFrame, useThree } from '@react-three/fiber';
 import type { Object3DNode } from '@react-three/fiber';
 import { shaderMaterial } from '@react-three/drei';
 import * as THREE from 'three';
@@ -87,6 +87,7 @@ declare module '@react-three/fiber' {
 }
 
 const TREE_PARTICLE_COUNT = 2600;
+const TREE_PARTICLE_COUNT_COMPACT = 1500;
 const TREE_HEIGHT = 22;
 const TREE_RADIUS = 9;
 
@@ -95,14 +96,16 @@ export const LightParticles = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
   const pointsRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
   const palette = useMemo(() => LIGHT_PARTICLE_COLORS.map(color => new THREE.Color(color)), []);
+  const width = useThree(state => state.size.width);
+  const particleCount = width < 700 ? TREE_PARTICLE_COUNT_COMPACT : TREE_PARTICLE_COUNT;
 
   const { positions, scatterPositions, colors, motions } = useMemo(() => {
-    const positions = new Float32Array(TREE_PARTICLE_COUNT * 3);
-    const scatterPositions = new Float32Array(TREE_PARTICLE_COUNT * 3);
-    const colors = new Float32Array(TREE_PARTICLE_COUNT * 3);
-    const motions = new Float32Array(TREE_PARTICLE_COUNT * 3);
+    const positions = new Float32Array(particleCount * 3);
+    const scatterPositions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const motions = new Float32Array(particleCount * 3);
 
-    for (let i = 0; i < TREE_PARTICLE_COUNT; i++) {
+    for (let i = 0; i < particleCount; i++) {
       const offset = i * 3;
       const normalizedY = Math.pow(Math.random(), 0.92);
       const y = -TREE_HEIGHT / 2 + 0.2 + normalizedY * (TREE_HEIGHT - 0.8);
@@ -134,13 +137,169 @@ export const LightParticles = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
     }
 
     return { positions, scatterPositions, colors, motions };
-  }, [palette]);
+  }, [palette, particleCount]);
 
   useFrame((rootState, delta) => {
     const material = materialRef.current;
     if (!material) return;
     const target = state === 'FORMED' ? 1 : 0;
     progressRef.current = MathUtils.damp(progressRef.current, target, state === 'FORMED' ? 1.9 : 2.3, delta);
+    material.uTime = rootState.clock.elapsedTime;
+    material.uProgress = progressRef.current;
+    material.uOrbit = 1;
+    if (pointsRef.current) pointsRef.current.visible = progressRef.current > 0.004;
+  });
+
+  return (
+    <points ref={pointsRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-aScatter" args={[scatterPositions, 3]} />
+        <bufferAttribute attach="attributes-aColor" args={[colors, 3]} />
+        <bufferAttribute attach="attributes-aMotion" args={[motions, 3]} />
+      </bufferGeometry>
+      <glowParticleMaterial
+        ref={materialRef}
+        uOrbit={1}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </points>
+  );
+};
+
+const FAIRY_LIGHT_COLORS = ['#FFD99B', '#FFF1D2', '#F3C56A', '#FFE3AD', '#B7DEFF'] as const;
+const FAIRY_COLOR_PATTERN = [0, 1, 2, 0, 3, 1, 0, 2, 4, 1] as const;
+
+export const FairyLights = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
+  const materialRef = useRef<GlowParticleShader>(null);
+  const pointsRef = useRef<THREE.Points>(null);
+  const progressRef = useRef(0);
+  const width = useThree(current => current.size.width);
+  const count = width < 700 ? 190 : 330;
+  const palette = useMemo(() => FAIRY_LIGHT_COLORS.map(color => new THREE.Color(color)), []);
+
+  const { positions, scatterPositions, colors, motions } = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const scatterPositions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const motions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const offset = i * 3;
+      const surfaceSample = Math.random();
+      const normalizedY = 1 - Math.sqrt(Math.max(0, 1 - surfaceSample));
+      const targetY = -TREE_HEIGHT / 2 + 0.35 + normalizedY * (TREE_HEIGHT - 0.8);
+      const coneRadius = TREE_RADIUS * (1 - normalizedY);
+      const radius = coneRadius + 0.25 + Math.random() * 0.22;
+      const theta = Math.random() * Math.PI * 2;
+      positions[offset] = Math.cos(theta) * radius;
+      positions[offset + 1] = targetY;
+      positions[offset + 2] = Math.sin(theta) * radius;
+
+      const unitY = Math.random() * 2 - 1;
+      const angle = Math.random() * Math.PI * 2;
+      const radial = Math.sqrt(Math.max(0, 1 - unitY * unitY));
+      const distance = 13 + Math.random() * 21;
+      scatterPositions[offset] = Math.cos(angle) * radial * distance;
+      scatterPositions[offset + 1] = unitY * distance * 0.7;
+      scatterPositions[offset + 2] = Math.sin(angle) * radial * distance;
+
+      const color = palette[FAIRY_COLOR_PATTERN[i % FAIRY_COLOR_PATTERN.length]];
+      colors[offset] = color.r;
+      colors[offset + 1] = color.g;
+      colors[offset + 2] = color.b;
+      motions[offset] = Math.random();
+      motions[offset + 1] = 0.25 + Math.random() * 0.75;
+      motions[offset + 2] = i % 37 === 0 ? 4.1 : 2.15 + Math.random() * 1.35;
+    }
+    return { positions, scatterPositions, colors, motions };
+  }, [count, palette]);
+
+  useFrame((rootState, delta) => {
+    const material = materialRef.current;
+    if (!material) return;
+    const target = state === 'FORMED' ? 1 : 0;
+    progressRef.current = MathUtils.damp(progressRef.current, target, state === 'FORMED' ? 2.0 : 2.4, delta);
+    material.uTime = rootState.clock.elapsedTime;
+    material.uProgress = progressRef.current;
+    material.uOrbit = 1;
+    if (pointsRef.current) pointsRef.current.visible = progressRef.current > 0.004;
+  });
+
+  return (
+    <points ref={pointsRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-aScatter" args={[scatterPositions, 3]} />
+        <bufferAttribute attach="attributes-aColor" args={[colors, 3]} />
+        <bufferAttribute attach="attributes-aMotion" args={[motions, 3]} />
+      </bufferGeometry>
+      <glowParticleMaterial
+        ref={materialRef}
+        uOrbit={1}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </points>
+  );
+};
+
+const GOLD_MAGIC_COLORS = ['#FFD68A', '#F6C565', '#FFE9B8', '#FFF6DF', '#C7E3FF'] as const;
+const GOLD_MAGIC_PATTERN = [0, 1, 2, 0, 3, 1, 0, 2, 3, 0, 4, 1] as const;
+
+export const GoldenMagicParticles = ({ state }: { state: 'CHAOS' | 'FORMED' }) => {
+  const materialRef = useRef<GlowParticleShader>(null);
+  const pointsRef = useRef<THREE.Points>(null);
+  const progressRef = useRef(0);
+  const width = useThree(current => current.size.width);
+  const count = width < 700 ? 290 : 560;
+  const palette = useMemo(() => GOLD_MAGIC_COLORS.map(color => new THREE.Color(color)), []);
+
+  const { positions, scatterPositions, colors, motions } = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const scatterPositions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const motions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const offset = i * 3;
+      const normalizedY = Math.pow(Math.random(), 0.86);
+      const y = -TREE_HEIGHT / 2 + 0.45 + normalizedY * (TREE_HEIGHT - 0.7);
+      const coneRadius = TREE_RADIUS * (1 - normalizedY);
+      const haloOffset = i % 5 === 0 ? 4.0 + Math.random() * 4.8 : 1.15 + Math.random() * 2.25;
+      const radius = coneRadius + haloOffset;
+      const theta = Math.random() * Math.PI * 2;
+      positions[offset] = Math.cos(theta) * radius;
+      positions[offset + 1] = y;
+      positions[offset + 2] = Math.sin(theta) * radius;
+
+      const unitY = Math.random() * 2 - 1;
+      const shellAngle = Math.random() * Math.PI * 2;
+      const radial = Math.sqrt(Math.max(0, 1 - unitY * unitY));
+      const distance = 15 + Math.random() * 22;
+      scatterPositions[offset] = Math.cos(shellAngle) * radial * distance;
+      scatterPositions[offset + 1] = unitY * distance * 0.75;
+      scatterPositions[offset + 2] = Math.sin(shellAngle) * radial * distance;
+
+      const color = palette[GOLD_MAGIC_PATTERN[i % GOLD_MAGIC_PATTERN.length]];
+      colors[offset] = color.r;
+      colors[offset + 1] = color.g;
+      colors[offset + 2] = color.b;
+      motions[offset] = Math.random();
+      motions[offset + 1] = 0.15 + Math.random() * 0.65;
+      motions[offset + 2] = i % 19 === 0 ? 3.15 : 1.05 + Math.random() * 1.45;
+    }
+    return { positions, scatterPositions, colors, motions };
+  }, [count, palette]);
+
+  useFrame((rootState, delta) => {
+    const material = materialRef.current;
+    if (!material) return;
+    const target = state === 'FORMED' ? 1 : 0;
+    progressRef.current = MathUtils.damp(progressRef.current, target, state === 'FORMED' ? 1.35 : 1.9, delta);
     material.uTime = rootState.clock.elapsedTime;
     material.uProgress = progressRef.current;
     material.uOrbit = 1;
