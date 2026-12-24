@@ -18,6 +18,9 @@ import * as random from 'maath/random';
 import { GestureRecognizer, FilesetResolver } from "@mediapipe/tasks-vision";
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision';
 import { createHandInteraction, readHand } from './handInteraction';
+import { createDualHandInteraction, readDualHand } from './dualHandInteraction';
+import type { ObservedHand } from './dualHandInteraction';
+import { MagicReindeer } from './MagicReindeer';
 import { FairyLights, GoldenMagicParticles, LightParticles, ParticleDeer } from './lightEffects';
 import { Snowfall, VolumetricBeam, WishBurst, WonderlandBackdrop, WonderlandFloor } from './atmosphere';
 import PhotoViewer from './PhotoViewer';
@@ -727,11 +730,12 @@ const TopStar = ({ state, wishPhase, onWish }: {
 const DESKTOP_CAMERA_POSITION: [number, number, number] = [0, 7.5, 59];
 const MOBILE_CAMERA_POSITION: [number, number, number] = [0, 5, 84];
 
-const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, wishPhase, onWish, pickerRef, onPhoto }: {
+const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, magicReindeerActive, wishPhase, onWish, pickerRef, onPhoto }: {
   sceneState: 'CHAOS' | 'FORMED';
   rotationSpeed: number;
   aiming: boolean;
   deerVisible: boolean;
+  magicReindeerActive: boolean;
   wishPhase: WishPhase;
   onWish: () => void;
   pickerRef: Ref<PhotoPicker>;
@@ -747,7 +751,7 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, wishPhase,
     if (rotationSpeed !== 0) {
       controls.setAzimuthalAngle(controls.getAzimuthalAngle() + rotationSpeed);
     }
-    const idleAndFormed = sceneState === 'FORMED' && !aiming && wishPhase === 'idle';
+    const idleAndFormed = sceneState === 'FORMED' && !aiming && wishPhase === 'idle' && !magicReindeerActive;
     controls.target.x = MathUtils.damp(controls.target.x, idleAndFormed ? Math.sin(time * 0.17) * 0.34 : 0, 0.9, delta);
     controls.target.y = MathUtils.damp(controls.target.y, idleAndFormed ? Math.sin(time * 0.23) * 0.26 : 0, 0.9, delta);
     controls.autoRotate = idleAndFormed && rotationSpeed === 0;
@@ -818,6 +822,7 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, wishPhase,
           <TopStar state={sceneState} wishPhase={wishPhase} onWish={onWish} />
         </Suspense>
         <ParticleDeer visible={deerVisible} />
+        <MagicReindeer active={magicReindeerActive} />
       </group>
 
       <WishBurst phase={wishPhase} />
@@ -831,15 +836,27 @@ const Experience = ({ sceneState, rotationSpeed, aiming, deerVisible, wishPhase,
 };
 
 // --- Gesture Controller ---
-const GestureController = ({ onHand, onStatus }: {
+const GestureController = ({ active, onHand, onHands, onStatus }: {
+  active: boolean;
   onHand: (landmarks: NormalizedLandmark[] | undefined, pose: string | undefined, aspectRatio: number, now: number) => 'pinch' | 'ok' | undefined;
+  onHands: (hands: ObservedHand[], aspectRatio: number, now: number) => void;
   onStatus: (status: string) => void;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const handlersRef = useRef({ onHand, onHands, onStatus });
+
+  useEffect(() => {
+    handlersRef.current = { onHand, onHands, onStatus };
+  }, [onHand, onHands, onStatus]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (!active) {
+      handlersRef.current.onStatus('CAMERA OFF');
+      return;
+    }
+
     let recognizer: GestureRecognizer | undefined;
     let stream: MediaStream | undefined;
     let frame = 0;
@@ -861,15 +878,25 @@ const GestureController = ({ onHand, onStatus }: {
         lastVideoTime = video.currentTime;
         const now = performance.now();
         const results = recognizer.recognizeForVideo(video, now);
-        const gesture = results.gestures[0]?.[0];
-        const name = gesture && gesture.score > 0.4 ? gesture.categoryName : undefined;
-        onHand(results.landmarks[0], name, video.videoWidth / video.videoHeight, now);
+        const aspectRatio = video.videoWidth / video.videoHeight;
+        const landmarks = results.landmarks ?? [];
+        const firstGesture = results.gestures[0]?.[0];
+        const firstName = firstGesture && firstGesture.score > 0.4 ? firstGesture.categoryName : undefined;
+        handlersRef.current.onHand(landmarks[0], firstName, aspectRatio, now);
+        const observedHands: ObservedHand[] = landmarks.slice(0, 2).map((hand, index) => {
+          const gesture = results.gestures[index]?.[0];
+          return {
+            landmarks: hand,
+            pose: gesture && gesture.score > 0.4 ? gesture.categoryName : undefined,
+          };
+        });
+        handlersRef.current.onHands(observedHands, aspectRatio, now);
       }
       frame = requestAnimationFrame(predictWebcam);
     };
 
     const setup = async () => {
-      onStatus("DOWNLOADING AI...");
+      handlersRef.current.onStatus('CAMERA STARTING...');
       try {
         const simd = await FilesetResolver.isSimdSupported();
         if (cancelled) return;
@@ -879,33 +906,33 @@ const GestureController = ({ onHand, onStatus }: {
         }, {
           baseOptions: {
             modelAssetPath: `${import.meta.env.BASE_URL}gesture_recognizer.task`,
-            delegate: "GPU",
+            delegate: 'GPU',
           },
-          runningMode: "VIDEO",
-          numHands: 1,
+          runningMode: 'VIDEO',
+          numHands: 2,
         });
         if (cancelled) return release();
-        onStatus("REQUESTING CAMERA...");
+        handlersRef.current.onStatus('REQUESTING CAMERA...');
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
         if (cancelled) return release();
         video.srcObject = stream;
         await video.play();
         if (cancelled) return;
-        onStatus("AI READY: SHOW HAND");
+        handlersRef.current.onStatus('CAMERA READY');
         frame = requestAnimationFrame(predictWebcam);
       } catch (err) {
         release();
-        if (!cancelled) onStatus(`ERROR: ${err instanceof Error ? err.message : 'MODEL FAILED'}`);
+        if (!cancelled) handlersRef.current.onStatus(`ERROR: ${err instanceof Error ? err.message : 'CAMERA UNAVAILABLE'}`);
       }
     };
 
     if (typeof navigator.mediaDevices?.getUserMedia === 'function') void setup();
-    else onStatus("ERROR: CAMERA UNAVAILABLE");
+    else handlersRef.current.onStatus('ERROR: CAMERA UNAVAILABLE');
     return () => {
       cancelled = true;
       release();
     };
-  }, [onHand, onStatus]);
+  }, [active]);
 
   return (
     <video ref={videoRef} style={{ opacity: 0, position: 'fixed', top: 0, right: 0, width: '1px', height: '1px', zIndex: -1, pointerEvents: 'none', transform: 'scaleX(-1)' }} playsInline muted autoPlay />
@@ -916,17 +943,21 @@ const GestureController = ({ onHand, onStatus }: {
 export default function GrandTreeApp() {
   const [sceneState, setSceneState] = useState<'CHAOS' | 'FORMED'>('FORMED');
   const [rotationSpeed, setRotationSpeed] = useState(0);
-  const [aiStatus, setAiStatus] = useState("INITIALIZING...");
+  const [aiStatus, setAiStatus] = useState('CAMERA OFF');
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [aiming, setAiming] = useState(false);
   const [okDeerVisible, setOkDeerVisible] = useState(false);
   const [deerPreview, setDeerPreview] = useState(false);
+  const [magicReindeerActive, setMagicReindeerActive] = useState(false);
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [wishPhase, setWishPhase] = useState<WishPhase>('idle');
   const currentPhoto = useRef<number | null>(null);
   const pickerRef = useRef<PhotoPicker>(null);
   const reticleRef = useRef<HTMLDivElement>(null);
   const handState = useRef(createHandInteraction());
+  const dualHandState = useRef(createDualHandInteraction());
   const okDeerVisibleRef = useRef(false);
+  const magicReindeerActiveRef = useRef(false);
   const wishTimers = useRef<number[]>([]);
   const deerVisible = okDeerVisible || deerPreview;
   const wishInProgress = wishPhase !== 'idle';
@@ -935,6 +966,21 @@ export default function GrandTreeApp() {
     wishTimers.current.forEach(timer => window.clearTimeout(timer));
     wishTimers.current = [];
   }, []);
+
+  useEffect(() => {
+    handState.current = createHandInteraction();
+    dualHandState.current = createDualHandInteraction();
+    if (!cameraEnabled) {
+      setAiStatus('CAMERA OFF');
+      okDeerVisibleRef.current = false;
+      setOkDeerVisible(false);
+      setAiming(false);
+      setRotationSpeed(0);
+      if (reticleRef.current) reticleRef.current.hidden = true;
+    } else {
+      setAiStatus('CAMERA STARTING...');
+    }
+  }, [cameraEnabled]);
 
   const showPhoto = useCallback((index: number | null) => {
     currentPhoto.current = index;
@@ -947,8 +993,23 @@ export default function GrandTreeApp() {
     if (currentPhoto.current !== null) showPhoto((currentPhoto.current + direction + length) % length);
   }, [showPhoto]);
 
+  const toggleCamera = useCallback(() => {
+    setCameraEnabled(enabled => !enabled);
+  }, []);
+
+  const setMagicReindeer = useCallback((next: boolean) => {
+    magicReindeerActiveRef.current = next;
+    setMagicReindeerActive(next);
+    if (next) setSceneState('FORMED');
+  }, []);
+
+  const toggleMagicReindeer = useCallback(() => {
+    if (wishPhase !== 'idle') return;
+    setMagicReindeer(!magicReindeerActiveRef.current);
+  }, [setMagicReindeer, wishPhase]);
+
   const startWish = useCallback(() => {
-    if (sceneState !== 'FORMED' || wishPhase !== 'idle' || currentPhoto.current !== null) return;
+    if (sceneState !== 'FORMED' || wishPhase !== 'idle' || currentPhoto.current !== null || magicReindeerActiveRef.current) return;
     wishTimers.current.forEach(timer => window.clearTimeout(timer));
     wishTimers.current = [];
     setWishPhase('dimming');
@@ -966,11 +1027,12 @@ export default function GrandTreeApp() {
     if (wishPhase !== 'idle') return;
     if (sceneState === 'FORMED') {
       setDeerPreview(false);
+      if (magicReindeerActiveRef.current) setMagicReindeer(false);
       setSceneState('CHAOS');
     } else {
       setSceneState('FORMED');
     }
-  }, [sceneState, wishPhase]);
+  }, [sceneState, setMagicReindeer, wishPhase]);
 
   const handleHand = useCallback((landmarks: NormalizedLandmark[] | undefined, pose: string | undefined, aspectRatio: number, now: number): 'pinch' | 'ok' | undefined => {
     const viewing = currentPhoto.current !== null;
@@ -1007,11 +1069,37 @@ export default function GrandTreeApp() {
       case 'close': showPhoto(null); break;
       case 'previous': stepPhoto(-1); break;
       case 'next': stepPhoto(1); break;
-      case 'scatter': setSceneState('CHAOS'); break;
+      case 'scatter':
+        if (magicReindeerActiveRef.current) setMagicReindeer(false);
+        setSceneState('CHAOS');
+        break;
       case 'assemble': setSceneState('FORMED'); break;
     }
     return ok ? 'ok' : pinched ? 'pinch' : undefined;
-  }, [showPhoto, stepPhoto, wishPhase]);
+  }, [setMagicReindeer, showPhoto, stepPhoto, wishPhase]);
+
+  const handleHands = useCallback((hands: ObservedHand[], aspectRatio: number, now: number) => {
+    if (wishPhase !== 'idle') return;
+    const result = readDualHand(
+      dualHandState.current,
+      hands,
+      aspectRatio,
+      magicReindeerActiveRef.current,
+      now
+    );
+    if (result.command === 'summon') setMagicReindeer(true);
+    else if (result.command === 'dismiss') setMagicReindeer(false);
+  }, [setMagicReindeer, wishPhase]);
+
+  const cameraHint = aiStatus.includes('ERROR')
+    ? 'Camera unavailable · use the Magic Reindeer button'
+    : aiStatus === 'CAMERA READY'
+      ? magicReindeerActive
+        ? 'Open both hands to release the reindeer'
+        : 'Palms together to summon · hands open to release'
+      : aiStatus === 'REQUESTING CAMERA...'
+        ? 'Waiting for camera permission…'
+        : 'Preparing gesture magic…';
 
   return (
     <div className="app-shell" data-wish={wishPhase}>
@@ -1032,6 +1120,7 @@ export default function GrandTreeApp() {
             rotationSpeed={rotationSpeed}
             aiming={aiming || photoIndex !== null}
             deerVisible={deerVisible}
+            magicReindeerActive={magicReindeerActive}
             wishPhase={wishPhase}
             onWish={startWish}
             pickerRef={pickerRef}
@@ -1041,9 +1130,14 @@ export default function GrandTreeApp() {
       </div>
 
       <div className="ambient-grain" aria-hidden="true" />
-      <GestureController onHand={handleHand} onStatus={setAiStatus} />
+      <GestureController active={cameraEnabled} onHand={handleHand} onHands={handleHands} onStatus={setAiStatus} />
       <div className="hand-reticle" ref={reticleRef} hidden aria-hidden="true" />
-      <div className={`deer-status${deerVisible ? ' visible' : ''}`} aria-hidden={!deerVisible}>✦ LIGHT DEER</div>
+      <div
+        className={`deer-status${deerVisible || magicReindeerActive ? ' visible' : ''}${magicReindeerActive ? ' magic' : ''}`}
+        aria-hidden={!deerVisible && !magicReindeerActive}
+      >
+        {magicReindeerActive ? '✦ MAGIC REINDEER' : '✦ LIGHT DEER'}
+      </div>
       <PhotoViewer photos={bodyPhotoPaths} index={photoIndex} onClose={() => showPhoto(null)} onStep={stepPhoto} />
 
       <header className="hero-title">
@@ -1054,6 +1148,20 @@ export default function GrandTreeApp() {
         </h1>
         <p className="hero-caption">An immersive keepsake of light, wonder &amp; togetherness.</p>
       </header>
+
+      <div className="camera-panel glass-panel">
+        <button
+          className={`camera-toggle${cameraEnabled ? ' active' : ''}${aiStatus.includes('ERROR') ? ' error' : ''}`}
+          aria-pressed={cameraEnabled}
+          onClick={toggleCamera}
+        >
+          <span className="camera-dot" aria-hidden="true" />
+          <span>{cameraEnabled ? 'Turn Camera Off' : 'Enable Camera'}</span>
+        </button>
+        {cameraEnabled && (
+          <span className={`camera-hint${aiStatus === 'CAMERA READY' ? ' ready' : ''}`} role="status">{cameraHint}</span>
+        )}
+      </div>
 
       <aside className="memories-panel glass-panel">
         <span className="panel-eyebrow">THE GALLERY</span>
@@ -1079,15 +1187,20 @@ export default function GrandTreeApp() {
           <span aria-hidden="true">✦</span>
           <span>Light Deer</span>
         </button>
+        <button
+          className="control-button magic"
+          aria-pressed={magicReindeerActive}
+          disabled={wishInProgress}
+          onClick={toggleMagicReindeer}
+        >
+          <span aria-hidden="true">✧</span>
+          <span>Magic Reindeer</span>
+        </button>
       </nav>
 
-      <div className={`wish-hint${sceneState === 'FORMED' && wishPhase === 'idle' && photoIndex === null ? ' visible' : ''}`}>
+      <div className={`wish-hint${sceneState === 'FORMED' && wishPhase === 'idle' && photoIndex === null && !magicReindeerActive ? ' visible' : ''}`}>
         Click the star to make a wish
       </div>
-
-      {aiStatus.includes('ERROR') && (
-        <div className="camera-note" role="status">Camera unavailable — use the buttons to explore.</div>
-      )}
 
       <div className="wish-overlay" aria-hidden="true" />
       <section className="wish-ceremony" aria-live="polite" aria-hidden={wishPhase !== 'bloom' && wishPhase !== 'message'}>

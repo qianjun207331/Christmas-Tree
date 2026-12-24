@@ -273,6 +273,16 @@ canvas {
   box-shadow: 0 0 24px rgb(255 132 213 / 28%);
 }
 
+.control-button.magic {
+  color: rgb(247 219 160 / 92%);
+}
+
+.control-button.magic[aria-pressed="true"] {
+  background: linear-gradient(135deg, #ffe3a8, #bd92ff);
+  color: #191020;
+  box-shadow: 0 0 26px rgb(226 173 255 / 32%), 0 0 16px rgb(244 209 138 / 24%);
+}
+
 .control-button:disabled {
   cursor: not-allowed;
   opacity: 0.32;
@@ -347,27 +357,93 @@ canvas {
   transform: translate(-50%, 0);
 }
 
-.camera-note {
-  position: absolute;
-  top: 24px;
-  right: 28px;
-  z-index: 13;
-  padding: 8px 13px;
-  border: 1px solid rgb(242 206 136 / 18%);
-  border-radius: 999px;
-  background: rgb(8 10 26 / 48%);
-  color: rgb(241 234 248 / 62%);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  animation: cameraNoteFade 8s ease forwards;
+.deer-status.magic {
+  border-color: rgb(219 180 255 / 56%);
+  color: #ffe1a9;
+  text-shadow: 0 0 14px #f1c777, 0 0 26px #a866ff;
+  box-shadow: inset 0 0 18px rgb(182 125 255 / 16%), 0 0 26px rgb(234 185 112 / 24%);
 }
 
-@keyframes cameraNoteFade {
-  0%, 68% { opacity: 0.9; }
-  100% { opacity: 0; }
+.camera-panel {
+  position: absolute;
+  top: clamp(24px, 4vw, 50px);
+  right: clamp(20px, 4vw, 60px);
+  z-index: 13;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  padding: 6px;
+  border-radius: 18px;
+  transition: opacity 0.65s ease, transform 0.65s ease, filter 0.65s ease;
+}
+
+.camera-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 247 232 / 76%);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.3s ease, background 0.3s ease;
+}
+
+.camera-toggle:hover {
+  background: rgb(255 238 205 / 8%);
+  color: #fff;
+}
+
+.camera-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(255 247 232 / 26%);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.camera-toggle.active {
+  background: rgb(244 209 138 / 8%);
+  color: #ffe5b1;
+}
+
+.camera-toggle.active .camera-dot {
+  background: #f6d38a;
+  box-shadow: 0 0 10px #f3cb80, 0 0 18px rgb(244 209 138 / 65%);
+}
+
+.camera-toggle.error {
+  color: #ffb3c1;
+}
+
+.camera-toggle.error .camera-dot {
+  background: #ff6f91;
+  box-shadow: 0 0 12px #ff6f91;
+}
+
+.camera-hint {
+  max-width: 270px;
+  padding: 7px 11px;
+  border: 1px solid rgb(242 206 136 / 15%);
+  border-radius: 12px;
+  background: rgb(6 8 22 / 52%);
+  color: rgb(236 227 247 / 56%);
+  font-size: 9px;
+  line-height: 1.55;
+  letter-spacing: 0.05em;
+  text-align: right;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.camera-hint.ready {
+  color: rgb(247 227 181 / 72%);
 }
 
 .hand-reticle {
@@ -664,6 +740,7 @@ canvas {
 .app-shell:not([data-wish="idle"]) .hero-title,
 .app-shell:not([data-wish="idle"]) .memories-panel,
 .app-shell:not([data-wish="idle"]) .scene-controls,
+.app-shell:not([data-wish="idle"]) .camera-panel,
 .app-shell:not([data-wish="idle"]) .wish-hint,
 .app-shell:not([data-wish="idle"]) .deer-status {
   opacity: 0.08 !important;
@@ -941,15 +1018,17 @@ canvas {
     right: auto;
     bottom: 69px;
     left: 50%;
+    gap: 2px;
+    max-width: calc(100vw - 16px);
     padding: 4px;
     transform: translateX(-50%);
   }
 
   .control-button {
-    gap: 6px;
-    padding: 10px 12px;
-    font-size: 9px;
-    letter-spacing: 0.1em;
+    gap: 4px;
+    padding: 9px 9px;
+    font-size: 8px;
+    letter-spacing: 0.07em;
   }
 
   .control-divider {
@@ -957,18 +1036,29 @@ canvas {
   }
 
   .deer-status {
-    top: 124px;
+    top: 210px;
     padding: 5px 12px;
     font-size: 8px;
   }
 
-  .camera-note {
-    top: 120px;
-    right: 14px;
-    left: 14px;
-    width: max-content;
-    max-width: calc(100vw - 28px);
-    margin: auto;
+  .camera-panel {
+    top: 124px;
+    right: 12px;
+    gap: 5px;
+    padding: 4px;
+    border-radius: 15px;
+  }
+
+  .camera-toggle {
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .camera-hint {
+    max-width: 218px;
+    padding: 6px 9px;
     font-size: 8px;
   }
 

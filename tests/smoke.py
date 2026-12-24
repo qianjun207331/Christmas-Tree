@@ -10,7 +10,9 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(error))
     page.route("https://**", lambda route: route.abort())
     page.add_init_script("""
+        window.__cameraRequests = 0;
         navigator.mediaDevices.getUserMedia = async () => {
+            window.__cameraRequests += 1;
             throw new DOMException("Camera denied", "NotAllowedError");
         };
     """)
@@ -32,6 +34,17 @@ with sync_playwright() as playwright:
     assert controls["x"] >= 0 and controls["x"] + controls["width"] <= 390
     assert memories_panel["x"] >= 0 and memories_panel["x"] + memories_panel["width"] <= 390
     assert controls["y"] + controls["height"] <= memories_panel["y"] + 0.5
+    assert page.evaluate("window.__cameraRequests") == 0
+
+    camera = page.locator(".camera-toggle")
+    expect(camera).to_have_text("Enable Camera")
+    camera.click()
+    expect(camera).to_have_text("Turn Camera Off")
+    expect(page.locator(".camera-hint")).to_contain_text("Camera unavailable", timeout=60_000)
+    assert page.evaluate("window.__cameraRequests") == 1
+    camera.click()
+    expect(camera).to_have_text("Enable Camera")
+    expect(page.locator(".camera-hint")).to_have_count(0)
 
     page.keyboard.press("Tab")
     memories = page.get_by_role("button", name="Open Memories 300")
@@ -57,9 +70,11 @@ with sync_playwright() as playwright:
     expect(deer).to_be_disabled()
     page.get_by_role("button", name="Assemble Tree").click()
     expect(page.get_by_role("button", name="Disperse")).to_be_visible()
+    magic = page.locator(".scene-controls .magic")
+    magic.click()
+    expect(magic).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".deer-status")).to_have_text("✦ MAGIC REINDEER")
     deer.click()
     expect(deer).to_have_attribute("aria-pressed", "true")
-    expect(page.locator(".deer-status")).to_have_class("deer-status visible")
-
-    expect(page.locator(".camera-note")).to_contain_text("Camera unavailable", timeout=60_000)
+    expect(page.locator(".deer-status")).to_have_class("deer-status visible magic")
     assert not errors, errors
